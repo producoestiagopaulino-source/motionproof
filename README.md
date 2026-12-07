@@ -16,7 +16,7 @@ It works with any agent that reads a `SKILL.md` folder. Everything runs locally 
 | `review.py` | any MP4 (also Remotion, editors) | R1 render, R2 dead air and mid-film freezes, R3 ending (end hold, exit move), R4 flashes (WCAG-style), R5 detail inside the safe-zone margins, R6 loudness, true peak, silent tail, fade-out; writes a contact sheet with the margins drawn |
 | `ledger.py` | the film's ingredients | rejects a combination that repeats the brand's recent films or any rejected one; suggests unused options |
 | `master.py` | MP4 or audio | two-pass loudness normalisation to a delivery target, fade-out, video copied |
-| `beats.py` | BPM | beat grid in frames, and how many cuts land on a beat |
+| `beats.py` | BPM, or a track (`--audio`, needs librosa) | beat grid in frames, real bpm and beats of a track, and how many cuts land on a beat against what chance would give |
 | `render.mjs` | HTML / HyperFrames page | deterministic frame-by-frame MP4 or stills |
 | `doctor.mjs` | the machine | Node, Python, FFmpeg, browser, free disk |
 

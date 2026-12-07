@@ -1,7 +1,7 @@
 # Sound
 
 ## Picture and music share one clock
-- Choose the track first when the film is cut to music. Get its tempo and the time of the first downbeat, then `python scripts/beats.py grid --bpm <bpm> --offset <s> --fps 30 --duration <s>` gives every beat as a frame.
+- Choose the track first when the film is cut to music. `beats.py detect --audio <track>` reads the real bpm and beat times (librosa, optional); the first detected beat is not always a downbeat, so listen once before using it as `--offset`. Or get the tempo and the time of the first downbeat by ear, then `python scripts/beats.py grid --bpm <bpm> --offset <s> --fps 30 --duration <s>` gives every beat as a frame.
 - Put cuts and big arrivals on beats, not all of them: a cut exactly on every beat becomes a metronome. After the final render, `beats.py check --report <review>/report.json` shows which cuts landed within one frame of a beat.
 - The ledger's `track` axis stops the same track coming back within three films of a brand.
 

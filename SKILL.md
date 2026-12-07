@@ -64,7 +64,7 @@ python "SKILL/scripts/review.py" film/draft.mp4 --zones reels --expect <seconds>
 Fix in this order: untrue or broken; the idea; the handoffs between beats; hierarchy and scale; timing; surface; sound. A FAIL is fixed, never argued. A WARN is looked at and either fixed or explained in `NOTE.md`.
 
 ### 7. Sound
-Music on the grid: `python "SKILL/scripts/beats.py" grid --bpm <bpm> --fps 30 --duration <s>` gives beat frames for cuts and hits. If a sound tool is available in the environment (a sound-effects bank, an audio analysis tool), use it to pick and place hits. Silence before the big hit; pull music down under reading. Then:
+Music on the grid: `python "SKILL/scripts/beats.py" grid --bpm <bpm> --fps 30 --duration <s>` gives beat frames for cuts and hits. With librosa installed (optional, Python 3.12+), `beats.py detect --audio <track> --fps 30` finds the real bpm and beat times of the track, so no tempo is typed by hand. If a sound tool is available in the environment (a sound-effects bank, an audio analysis tool), use it to pick and place hits. Silence before the big hit; pull music down under reading. Then:
 ```
 python "SKILL/scripts/master.py" film/final-raw.mp4 film/final.mp4 --target reels --fade 1.0
 ```
@@ -73,6 +73,7 @@ python "SKILL/scripts/master.py" film/final-raw.mp4 film/final.mp4 --target reel
 ```
 python "SKILL/scripts/review.py" film/final.mp4 --zones reels --target reels --expect <s> --expect-audio --exit-required --fade-required
 python "SKILL/scripts/beats.py" check --bpm <bpm> --report film/final-review/report.json
+python "SKILL/scripts/beats.py" check --audio <track> --report film/final-review/report.json   # real beats, plus the chance baseline (needs 8+ cuts)
 python "SKILL/scripts/ledger.py" add --brand "<brand>" --film <name> <the same axes as in step 3>
 ```
 Write `NOTE.md`: the idea and why; each beat and what it buys; what is real and what is illustrative; the gate lines copied from `probe.mjs` and `review.py`; the one-sentence frame descriptions; what you would still improve. Never write that the film is good: write what you checked. When the viewer reacts, record it: `ledger.py verdict --film <name> --verdict approved|rejected --note "<their words>"`. A rejected combination is blocked for every future film.

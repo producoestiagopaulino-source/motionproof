@@ -140,6 +140,7 @@ def main():
 
         expect("beats: grid", [PY, os.path.join(S, "beats.py"), "grid", "--bpm", "120", "--fps", "30", "--duration", "2"], 0, r"beat\s+4\s+2\.000 s\s+frame\s+60")
         expect("beats: check", [PY, os.path.join(S, "beats.py"), "check", "--bpm", "120", "--fps", "30", "--cuts", "1.0,1.27"], 0, r"1 of 2 cuts")
+        expect("beats: detect needs --audio", [PY, os.path.join(S, "beats.py"), "detect"], 2, r"needs --audio")
 
         led = j("ledger.jsonl")
         L = lambda *a: [PY, os.path.join(S, "ledger.py"), a[0], "--ledger", led] + list(a[1:])
