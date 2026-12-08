@@ -17,6 +17,7 @@ Gates (FAIL = exit 1):
   R4 flashes     no more than 3 general flashes in any 1 s window in any of 9 screen cells (WCAG 2.3.1 style; approximate)
   R5 safe zones  persistent detailed edges (text-like) inside the platform overlay margins; WARN, FAIL with --strict-zones.
                  Pixels cannot tell text from texture: open sheet.jpg (the red bands are the margins) before you act on it.
+  R7 a/v parity  audio and video last the same (--av-parity, 0.15 s) and start together; a truncated mix passes R1-R6
   R6 sound       integrated loudness within +-1.5 LU of the target; true peak <= target; silent tail <= 0.3 s;
                  with --fade-required the last 0.25 s is >= 6 dB below the 2 s before it
 Writes DIR/sheet.jpg (contact sheet with the margins drawn), DIR/report.json. Facts and numbers, no taste verdicts.
@@ -257,6 +258,8 @@ def main():
     ap.add_argument("--strict-zones", action="store_true")
     ap.add_argument("--end-hold-max", type=float, default=1.4)
     ap.add_argument("--freeze-max", type=float, default=2.0)
+    ap.add_argument("--flat-gap-max", type=float, default=0.0, help="R2: a flat field this short (s) between two shots is a WARN, not a FAIL (a designed colour beat between chapters)")
+    ap.add_argument("--av-parity", type=float, default=0.15, help="R7: largest allowed difference (s) between the audio and the video duration")
     ap.add_argument("--zone-density", type=float, default=0.012, help="R5: share of persistent edge pixels in a margin band that counts")
     ap.add_argument("--frames", type=int, default=12)
     ap.add_argument("--events")
@@ -344,14 +347,16 @@ def main():
             s0 = i
         elif not f and s0 is not None:
             runs.append((s0, i - 1)); s0 = None
-    bad = []
+    bad, warn2 = [], []
     for s, e in runs:
         L = e - s + 1
         if e >= n - 1:
             continue                       # touches the end: judged by R3
         if s == 0 and L / fps <= 1.0:
             continue                       # a black open of up to 1 s is a choice
-        if L > 3:
+        if L > 3 and a.flat_gap_max and L / fps <= a.flat_gap_max + 1e-9 and s > 0:
+            warn2.append("flat beat %.2f-%.2f s (%d f) between shots" % (s / fps, (e + 1) / fps, L))
+        elif L > 3:
             bad.append("flat %.2f-%.2f s (%d f)" % (s / fps, (e + 1) / fps, L))
     still_runs, s0 = [], None
     for i in range(1, n + 1):
@@ -363,7 +368,7 @@ def main():
     for s, e in still_runs:
         if e < n - 1 and (e - s + 1) / fps > a.freeze_max:
             bad.append("frozen %.2f-%.2f s (%.2f s > %.1f)" % (s / fps, (e + 1) / fps, (e - s + 1) / fps, a.freeze_max))
-    gate("R2", "dead air", "FAIL" if bad else "PASS", "; ".join(bad) if bad else "no flat run > 3 f, no freeze > %.1f s" % a.freeze_max)
+    gate("R2", "dead air", "FAIL" if bad else "WARN" if warn2 else "PASS", "; ".join(bad + warn2) if (bad or warn2) else "no flat run > 3 f, no freeze > %.1f s" % a.freeze_max)
 
     # R3
     hold_f = 0
@@ -456,6 +461,22 @@ def main():
         gate("R6", "sound (%s)" % a.target, st, "; ".join(why))
     else:
         gate("R6", "sound", "FAIL" if a.expect_audio else "PASS", "no audio stream" + (" but --expect-audio" if a.expect_audio else " (not required)"))
+
+    # R7
+    if au:
+        vd = float(vs.get("duration") or dur)
+        ad = float(au.get("duration") or 0)
+        v_st, a_st = float(vs.get("start_time") or 0), float(au.get("start_time") or 0)
+        st, why = "PASS", ["video %.3f s, audio %.3f s" % (vd, ad)]
+        if abs(vd - ad) > a.av_parity:
+            st = "FAIL"; why.append("streams differ by %.2f s (limit %.2f): %s" % (abs(vd - ad), a.av_parity, "the audio is cut short" if ad < vd else "the audio runs past the picture"))
+        if abs(v_st - a_st) > 0.1:
+            st = "FAIL"; why.append("audio starts %.2f s %s the picture" % (abs(v_st - a_st), "after" if a_st > v_st else "before"))
+        gate("R7", "a/v parity", st, "; ".join(why))
+    elif a.expect_audio:
+        gate("R7", "a/v parity", "FAIL", "no audio stream")
+    else:
+        gate("R7", "a/v parity", "PASS", "no audio stream (not required)")
 
     sh = os.path.join(out, "sheet.jpg")
     idx = sheet(a.film, sh, W, H, Z if zname != "none" else {}, n, a.frames)

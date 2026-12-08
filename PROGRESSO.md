@@ -16,7 +16,14 @@
 - Tarefa B (cortes contra batidas, reel real "Teste antes de pagar", Sistemas, 23,5 s, trilha mx_124): o `review.py` nao acha corte duro (as juntas sao varreduras), e os "17 de 17" da sessao do reel eram circulares (os cortes saem da mesma grade do detect). Medida independente: 13 eventos lidos dos pixels do MP4 (maximos locais da energia de movimento) contra as batidas do librosa na trilha: 8 de 13 a no maximo 1 quadro (62%) contra 14% de acaso; 12 de 13 a no maximo 2 quadros contra 28%; os tres cortes duros (4,40 s, 6,33 s, 8,27 s) caem em 0, 0 e -1 quadro. No audio misturado do MP4 (com efeitos): 7 de 13. Acima do acaso, entao nenhum ajuste nem rerender; o arquivo entregue nao foi mexido.
 - Repositorio publico: https://github.com/producoestiagopaulino-source/motionproof (ramo main).
 
+## Feito em 08/12/2026 (filmes com fala e clipe por baixo)
+- `speech.py` (S0-S9), `picture.py` (P0-P5), `frames.py`, `plan.py`, `proof.py`, `speechlib.py`, `data/speech.json`, `profiles/fala-vertical.json`, `references/speech.md`; `review.py` ganhou R7 (paridade audio/video) e `--flat-gap-max`.
+- Calibrado num filme real com fala: a mix aceita passa; 4 defeitos de audio injetados (estalo de 60 ms, musica subindo na pausa, impacto sobre palavra, corte seco) e 7 de imagem (faixa, banda de luz, escurecer, desfoque, zoom de impacto, caixa solta, trecho repetido) reprovam. Testes em `tests/test_speech.py` (24) e `tests/run_all.py`.
+- A voz da mix tem EQ e ganho proprios: subtrair so um ganho dava falso positivo debaixo das palavras; a funcao de transferencia mais ganho por 0,5 s resolveu. `min(residuo, mix)` evita contar o que a mix removeu (estalo de boca).
+
 ## Em aberto
+- Sugestoes nao feitas: texto ou icone cortado na borda sem clipe de referencia; peca que aparece so em parte quando nao ha clipe (precisa de plano de fundo de referencia); casar o SFX com o evento visual medido nos quadros (hoje por cues); gate de borda so mede lados, nao cantos; Whisper do render vs roteiro demora (modelo small, CPU).
+- picture.py compara por mapeamento escala+deslocamento: clipe em picture-in-picture ou girado nao e casado.
 - Orcamento de enfase no nivel do roteiro (no maximo 25% dos beats sao "o ponto", CTA no maximo 25% do filme, veto a objeto fixo em 3 ou mais planos) ficou de fora: precisa de storyboard estruturado, hoje so esta escrito em references/direction.md.
 - `beats.py check --report` usa os cortes do `review.py`, que so ve corte duro; filme feito de varreduras precisa de `--cuts` vindo do projeto.
 - Grao no render (parte da ideia 4 do motionmaxxing) nao feito: so o blur.

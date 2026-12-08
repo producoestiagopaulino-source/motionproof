@@ -33,6 +33,7 @@ Opt-outs: `data-texture`, `data-diegetic`, `data-ui`, `data-allow-unsafe`, `data
 | R3 ending | end hold longer than `--end-hold-max` (1.4 s); with `--exit-required`, end hold over 0.6 s or under 0.25 s of motion in the last second |
 | R4 flashes | more than 6 opposing luminance transitions (more than 3 flashes) in any 1 s, in any of 9 screen cells; transitions are swings of 0.1 relative luminance with the darker side under 0.8 |
 | R5 safe zones | persistent edges (in two consecutive samples 0.5 s apart) cover 1.2 % or more of a margin band; WARN by default, FAIL with `--strict-zones` |
+| R7 a/v parity | the audio and video streams differ by more than `--av-parity` (0.15 s) or start apart (a truncated mix passes R1-R6 because the silent tail is measured inside the audio only) |
 | R6 sound | integrated loudness off target by more than 1.5 LU, true peak above target, silent tail over 0.3 s, and with `--fade-required` no 6 dB drop in the last 0.25 s |
 A frame "changes" when at least 0.1 % of the analysis pixels move by 4 levels or more, so small text moving on a large ground still counts.
 
@@ -64,6 +65,10 @@ A tool, not a gate. `prepare` copies both films without names, tags or encoder s
 
 ## render.mjs --shutter (motion blur)
 `--shutter N` renders N sub-frames inside every frame (centred on the frame time) and averages them with ffmpeg `tmix`; `--shutter-angle` is the open share of the frame in degrees (180 default, 360 continuous). Cost is N times the render time (4 sub-frames: 7.7 fps against 22 fps on the test page). It needs a seek-pure page, because it asks for times between frames. Measured on a square moving 20 px per frame: 0 mid-grey edge pixels sharp, 2400 with `--shutter 4 --shutter-angle 360`. Optional polish for fast type and whips, not a gate: nothing measures whether blur looks good.
+
+## Speech films: speech.py, picture.py, frames.py, plan.py, proof.py
+A film that carries a recorded clip and a voice is measured against them: see `references/speech.md` (gates S0-S9 for the sound of the motion against the voice, P0-P5 for the motion against the clip, the manifest, the review pack and the planner).
+`review.py` takes `--flat-gap-max S` (a flat colour beat this short between two shots is a WARN in R2; profile `fala-vertical.json` sets 0.2).
 
 ## Profiles
 Save a house standard once and pass it every time:

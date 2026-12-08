@@ -21,6 +21,11 @@ It works with any agent that reads a `SKILL.md` folder. Everything runs locally 
 | `duck.py` | voice and music stems | music lowered by a fixed depth under the voice, then D1 depth, D2 voice-over-music margin, D3 pumping measured |
 | `blind.py` | two MP4 versions | blind A/B: names and tags stripped, random left and right, a side-by-side page, the key kept outside the folder |
 | `beats.py` | BPM, or a track (`--audio`, needs librosa) | beat grid in frames, real bpm and beats of a track, and how many cuts land on a beat against what chance would give |
+| `plan.py` | screen preset, protected boxes, text | the platform-safe box, the free boxes around the subject of the clip behind, the smallest legal type, the cover budget, the reading time |
+| `speech.py` | a film or mix, the voice stem, words, cues (needs numpy) | S0-S9: the music bed and effects against the voice, measured on the mix minus the voice: bed rising or stepping in a pause, 20 ms clicks, effects on a word, sounds cut dead before a word, speech still intact (Whisper, optional), sound and picture in sync |
+| `picture.py` | a film and the clip behind its motion (needs numpy) | P0-P5: no transition, whip, punch zoom, dim, flash, blur, dark strip or loose graphic over the speech; no graphic visible before its entrance cue; repeated footage; how much of the clip the graphics hide |
+| `frames.py` | a film and its cues | the review pack: dense frames around each event, entrance strips, native-size crops of icons and logos |
+| `proof.py` | a film and a manifest | one command: review R1-R7, speech, picture; one `proof.md` with RESULT and what was and was not measured (`references/speech.md`) |
 | `render.mjs` | HTML / HyperFrames page | deterministic frame-by-frame MP4 or stills; `--shutter N` averages N sub-frames per frame for motion blur |
 | `doctor.mjs` | the machine | Node, Python, FFmpeg, browser, free disk |
 

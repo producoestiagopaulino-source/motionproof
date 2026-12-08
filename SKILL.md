@@ -41,6 +41,12 @@ Exit 1 means the combination repeats a recent or rejected film: change the axes 
 ### 4. Storyboard (`STORYBOARD.md`)
 Format and safe-zone preset (`references/formats.md`), the ground/light/texture of each act, the hero moment (the frame worth a screenshot), and the beat table: time in frames, role (hook, turn, proof, close), what the viewer believes after it, what moves, entry and exit curve (`references/motion-catalog.md`), how it hands off to the next beat, and the on-screen text with its minimum reading time (`0.5 s + characters / 17`). If a beat's text does not fit its time, cut words, not time.
 
+### 4b. Plan the motion for the screen and for what is behind it
+```
+python "SKILL/scripts/plan.py" --zones reels --size 1080x1920 --protect <x,y,w,h of the subject> --text "<on-screen words>" --seconds <s>
+```
+Gives the platform-safe box, the free boxes once the subject of the clip behind (a face, a product) is protected, the smallest legal type size, the cover budget (graphics hide at most 35 % of the picture) and the reading time. Place motion there. If the film carries a recorded clip or a voice, write the manifest now (`references/speech.md`): the cues of every effect and every entrance (`cues.json`), the declared graphic zones, the protected boxes.
+
 ### 5. Build the hardest beat first
 Pick the adapter (`references/adapters.md`):
 - **Plain HTML:** copy `templates/film.html` and `templates/kit.js` into the film folder.
@@ -64,6 +70,13 @@ node "SKILL/scripts/seekcheck.mjs" film/index.html                              
 `probe.mjs` reads the live DOM (HTML and HyperFrames): L1 size, L2 contrast, L3 safe zone, L4 clipped text, L5 reading time; it also warns on the slide-deck look (W3 kicker over headline, W4 slide layout, W5 typed headline, W6 progress bar, W7 stock UI card). Add `--strict-style` when the brief asks for cinema, not interface; a pattern that is the idea gets `data-allow-<name>` or `data-ui` and a line in `NOTE.md` (table in `references/review.md`). `review.py` reads the pixels of any MP4 (also Remotion and edited files): R1 render, R2 dead air, R3 ending, R4 flashes, R5 safe-zone pixels, R6 sound. Open `sheet.jpg` from the review folder: the red bands are the platform margins. Describe every sheet frame in one sentence (what is on screen, where the eye goes) before you judge anything.
 
 `emphasis.py` counts the separate things moving at once, per second (E1 warns when more than 20 % of the seconds have more than 3); it counts regions, not importance, so a film that is a crowd on purpose says so in `NOTE.md`. `seekcheck.mjs` (S1) seeks the same instants forward, backward and shuffled and compares the pixels: a FAIL means a frame depends on the path (state kept between seeks, `Math.random`, a glow left by a later scene), so a segment render, a scrub or `--shutter` will differ from the full render. Run it before any `--shutter` render.
+
+**Film with a recorded clip or a voice** (a person talking, a product shot under the motion): one command measures the motion against them.
+```
+python "SKILL/scripts/proof.py" film/final.mp4 --manifest film/speech.json [--transcribe]
+python "SKILL/scripts/frames.py" film/final.mp4 --cues film/cues.json            (frames every 0.25 s around each event, entrance strips, native-size crops of icons and logos)
+```
+`proof.py` runs review.py (R1-R7, now with audio/video parity), `speech.py` (S0-S9: the effects and the music bed against the voice, on the residue of the mix minus the voice: a bed rising or entering from nowhere in a pause, a 20 ms click, an effect on a word, a sound cut dead before a word, the speech still intact) and `picture.py` (P0-P5: against the clip behind the motion: no transition, whip, punch zoom, dim, flash, blur, dark strip or loose graphic while a person talks, no graphic visible before its entrance cue, no repeated footage, graphics cover under 35 % of the picture). It writes `proof.md` with RESULT and what was and was not measured. Gates, numbers and limits: `references/speech.md`. Open the pack from `frames.py` and describe every file; then listen once, or use `earshot` when available.
 
 Fix in this order: untrue or broken; the idea; the handoffs between beats; hierarchy and scale; timing; surface; sound. A FAIL is fixed, never argued. A WARN is looked at and either fixed or explained in `NOTE.md`.
 
@@ -92,6 +105,7 @@ Write `NOTE.md`: the idea and why; each beat and what it buys; what is real and 
 - The same track, concept or exit as the brand's last film.
 - Page chrome as decoration: corner labels, "01 / 04" counters, timecodes, progress bars. Allowed only when it is the idea itself (a control room, a countdown): then mark it `data-diegetic` (or `data-ui` for a real product screen) and say why in `NOTE.md`.
 - Invented numbers, testimonials or interfaces shown as real.
+- With a person talking: any transition, whip, shake, zoom punch, light band or vignette over the speech; an impact, riser or whoosh on a word, or a sound cut dead before one; a music bed that rises or enters from nowhere in the pauses; a graphic that hides the subject or shows in pieces before its entrance; the client's clip repeated in two chapters; audio shorter or longer than the picture.
 
 ## Files
 | path | what |
@@ -102,7 +116,8 @@ Write `NOTE.md`: the idea and why; each beat and what it buys; what is real and 
 | `references/sound.md` | music grid, hits, loudness targets, fades |
 | `references/review.md` | every gate, its number, what it cannot see |
 | `references/adapters.md` | HTML, HyperFrames and Remotion contracts |
+| `references/speech.md` | films over a clip and a voice: the manifest, gates S0-S9 and P0-P5, the review pack, the planner |
 | `data/*.json` | zones, loudness targets, motion tokens, ledger vocabulary (edit these, not the scripts) |
-| `scripts/` | doctor, render, probe, review, emphasis, seekcheck, master, duck, beats, blind, ledger |
+| `scripts/` | doctor, render, probe, review, emphasis, seekcheck, master, duck, beats, blind, ledger, plan, speech, picture, frames, proof (the last four need numpy) |
 | `templates/` | `film.html` and the dependency-free `kit.js` runtime |
 | `adapters/` | Remotion helpers and the HyperFrames notes |

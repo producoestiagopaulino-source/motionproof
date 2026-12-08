@@ -216,6 +216,7 @@ def main():
         print("%s  tokens: kit.js and Remotion adapter match data/%s" % ("PASS" if not drift else "FAIL", "" if not drift else " " + ", ".join(drift)))
         expect("remotion adapter runs under node", ["node", "-e", "import('./adapters/remotion/motionproof.ts').then(m=>{const b=m.safeBox('reels',1080,1920);if(b.left!==130||m.minFontPx(1080,1920)!==34||Math.abs(m.ease('linear')(0.5)-0.5)>1e-4)process.exit(1);console.log('ok')})"], 0, r"ok", cwd=ROOT)
 
+        expect("speech, picture, frames, plan and proof gates (tests/test_speech.py)", [PY, os.path.join(ROOT, "tests", "test_speech.py")], 0, r"\d+ passed, 0 failed|SKIP")
         expect("doctor runs", ["node", os.path.join(S, "doctor.mjs"), "--min-free", "0"], 0, r"READY")
         rc, out = sh(["node", "-e", "import('./scripts/cdp.mjs').then(m=>console.log(m.findBrowser()||''))"], cwd=ROOT)
         if "--skip-browser" in sys.argv or not out.strip():

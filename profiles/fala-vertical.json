@@ -1,0 +1,11 @@
+{
+  "target": "reels",
+  "exit_required": true,
+  "fade_required": true,
+  "expect_audio": true,
+  "freeze_max": 2.5,
+  "flat_gap_max": 0.2,
+  "av_parity": 0.15,
+  "speech": {},
+  "picture": {}
+}
