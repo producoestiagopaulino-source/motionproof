@@ -29,6 +29,7 @@
 - Testes: `tests/test_master.py` (8) e `tests/test_contrato.py` (15), ligados no `run_all.py`.
 
 ## Em aberto
+- EM ANDAMENTO (08/12): medir contrato.py e picture.py num filme novo e completo (reel Eventos 2027 da Brilho, em `projectx-videos`); o que o filme revelar de ajuste no motionproof entra aqui. Estado e bloqueios no `PROGRESSO.md` do projectx-videos.
 - Contrato: familias e palavras do `data/contract.json` crescem com o uso; sem OCR (contatos e icones inteiros ficam para os olhos); trecho `graphic` so e auditado pelos cues.
 - G1 compara janelas de 1 s por RMS: um limitador muito forte em parte alta aparece como descida e so reprova acima de 3 dB.
 
