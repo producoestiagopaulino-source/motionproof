@@ -38,6 +38,33 @@ A frame "changes" when at least 0.1 % of the analysis pixels move by 4 levels or
 
 Blind spots: R4 is an approximation of the WCAG general-flash rule, not a certified photosensitivity test, and it ignores the red-flash rule. R5 cannot tell text from a sharp static texture: that is why it warns, and why the sheet shows the margins in red. Motion mean is printed as a reading, never as a gate.
 
+## emphasis.py (any MP4): E1 emphasis budget
+Samples 10 times a second; a block of the picture moves when 10 % of its pixels change by 16 levels or more; neighbouring blocks are one focus (at least 2 blocks); a move over more than half the frame (camera, whole-frame transition) is ONE focus. Per second it keeps the busiest sample. WARN when more than 20 % of the seconds have more than 3 foci; `--strict` makes it FAIL; `--limit` and `--max-share` change the numbers.
+
+Calibrated on 14 real films (07/12/2026): the approved cinetic reel (mean 0.87 foci at once, busiest second 3, 0 % over), the Project X reel (mean 0.16), Brilho segment reels (0-31 % over), a talking-head short (0 %). Three films warn: a vignette (33 %), a thank-you film (38 %) and the Brilho "Empresas" reel (31 %), whose idea is a wall of 540 tiles flipping in seven waves, so busy on purpose and approved. That is why E1 is a reading you quote in `NOTE.md`, not a pass/fail gate in `review.py`: the script cannot know that a crowd is the idea.
+Blind spots: it counts regions, not importance (a hero and a cursor are one focus each); two things that touch merge; a drift under 16 levels per 0.1 s is invisible.
+
+## seekcheck.mjs (HTML, HyperFrames, GSAP, CSS): S1 seek purity
+Seeks 8 instants (0, the last frame and 6 spread between) forward, backward and shuffled, screenshots each, and compares the three pictures by PSNR: FAIL under 80 dB (`--psnr`). 80 dB tolerates a few pixels off by one level (a cold first frame against a later one measured 116 dB); a block moved 3 px measured about 21 dB.
+Validated on real films: three HyperFrames pages and the template pass; the Helen Cristina film fails at 23-29 dB, and the pictures differ by a white glow in the top-left corner that is only there on the first, forward visit. A FAIL does not break a forward full render (render.mjs only seeks forward), it breaks segment renders (`--from`), scrubbing and anything that revisits a time. `--shutter` only moves forward inside a frame, but run S1 first anyway.
+Blind spots: same browser and machine only; effects driven by the wall clock that are quiet at the sampled instants; Remotion films (pure by construction, render the same frame twice to prove it).
+
+## duck.py (stems): D1-D3
+`duck.py mix` lowers the music by exactly `--depth` dB (default 12) where the voice speaks (energy at least 40 dB under the voice's peak and 8 dB over its room noise, gaps under 0.35 s bridged), starting `--attack` (0.12 s) before the voice and returning over `--release` (0.5 s). It is a gain curve from the voice stem, not a compressor, so the depth does not depend on how loud the voice is. `duck.py check` works on any ducked music track:
+| gate | fails when |
+|---|---|
+| D1 depth | the music drops by more or less than `--depth` +-2 dB under the voice (the bed level `--music-gain` is not counted as ducking) |
+| D2 margin | the voice is under `--min-margin` (10) dB above the music while it speaks |
+| D3 pumping | the music differs by more than 0.7 dB from the original between the voice windows, ramps excluded (skipped when the voice never pauses) |
+Validated on real speech (a 20 s cut of a talking short) over the mx_124 track: no ducking measures 0 dB depth and a -5.8 dB margin; 12 dB of ducking at the track's full level still leaves only 6.4 dB of margin and FAILS D2, so the bed needs `--music-gain -8` (14.4 dB margin).
+Blind spots: the voice is found by energy; the margin is a level, not intelligibility, so listen once.
+
+## blind.py (two versions)
+A tool, not a gate. `prepare` copies both films without names, tags or encoder strings, in random order, to `left.mp4` and `right.mp4` plus a side-by-side page; the key is written outside the folder as `<folder>.key.json`. It warns when length differs by over 0.5 s or loudness by over 1 LU (the louder one wins blind tests). `reveal --pick` names the winner and prints the `ledger.py verdict` command. Reviewing is not repeatable with the same reviewer who made the film: use a person or an agent that did not write it.
+
+## render.mjs --shutter (motion blur)
+`--shutter N` renders N sub-frames inside every frame (centred on the frame time) and averages them with ffmpeg `tmix`; `--shutter-angle` is the open share of the frame in degrees (180 default, 360 continuous). Cost is N times the render time (4 sub-frames: 7.7 fps against 22 fps on the test page). It needs a seek-pure page, because it asks for times between frames. Measured on a square moving 20 px per frame: 0 mid-grey edge pixels sharp, 2400 with `--shutter 4 --shutter-angle 360`. Optional polish for fast type and whips, not a gate: nothing measures whether blur looks good.
+
 ## Profiles
 Save a house standard once and pass it every time:
 ```json

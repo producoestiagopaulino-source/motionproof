@@ -1,28 +1,42 @@
-# motionproof - progresso (07/12/2026)
+# motionproof - progresso (07/12/2026, 21:30)
 
 ## Pronto
 - Skill completa: SKILL.md (9 passos), references/, data/ (zonas seguras, loudness, tokens, vocabulario), templates/.
-- Scripts: doctor, render (HTML para MP4 via Chrome/Edge), probe (DOM: tamanho, contraste, zona segura, corte, tempo de leitura), review (MP4: R1 a R6), master (loudness em dois passes, limitador se o pico passar do alvo, duracao igual a do video, fade), beats, ledger (anti-repeticao).
-- Adaptadores Remotion (TypeScript) e HyperFrames.
-- Regras de layout W3 a W7 no probe (kicker sobre headline, layout de slide, headline digitada, barra de progresso, cartao de interface generico): avisos por padrao, `--strict-style` reprova, `--skip` e `data-allow-*` desligam.
-- master.py: trilha densa nao fica mais acima do pico alvo (alimiter + nova medicao, ate 4 tentativas; sai com codigo 1 se nao chegar) e a saida tem a duracao do video de entrada. Validado no ReelSistemas8: -14,1 LUFS, pico -2,7 dBTP, 25,301 s (commit f50a383).
-- beats.py (07/12/2026): modo `detect --audio <trilha>` acha o BPM e as batidas reais com librosa (opcional, Python 3.12+; sem librosa sai com codigo 2 e a linha de instalacao). `check --audio` compara os cortes com as batidas reais e com o acaso (2 x tolerancia / duracao da batida); com menos de 8 cortes nao julga. Testado na trilha mx_113 do projectx-videos: 123 bpm, 251 batidas, 0,6 s de processamento; 5 cortes na batida = 100% contra 14% de acaso.
-- Bateria offline: `python tests/run_all.py`; com `--skip-browser` 32 passados, 0 falhas (07/12/2026).
+- Scripts: doctor, render, probe, review (R1 a R6), master, beats, ledger, e (07/12/2026) emphasis, seekcheck, duck, blind.
+- Regras de layout W3 a W7 no probe: avisos por padrao, `--strict-style` reprova, `--skip` e `data-allow-*` desligam.
+- master.py: loudness em dois passes, limitador se o pico passar do alvo, duracao igual a do video, fade.
+- beats.py: `grid`, `check`, `detect --audio` (librosa opcional, venv isolado) e `check --audio` (cortes contra as batidas reais e contra o acaso; so julga com 8 ou mais cortes).
+- Lote motionmaxxing (Apache-2.0, so as ideias, codigo proprio), cada ferramenta testada em filme real:
+  - `emphasis.py` (E1, orcamento de enfase): quantas coisas se movem ao mesmo tempo, por segundo; avisa com mais de 3 em mais de 20% dos segundos. Calibrado em 14 filmes reais: 3 avisam, entre eles o reel Brilho Empresas (parede de 540 placas, aprovado, ocupado de proposito). Por isso e leitura e nao entra no RESULT do review.py.
+  - `seekcheck.mjs` (S1, pureza do seek): mesmo instante em ordem direta, inversa e embaralhada, PSNR minimo 80 dB. Tres paginas HyperFrames reais e o template passam; o filme da Helen Cristina reprova (23 a 29 dB, brilho branco no canto so na primeira visita, conferido a olho).
+  - `duck.py` (D1 a D3): musica baixa 12 dB fixos sob a voz (curva de ganho com antecipacao, nao compressor) e a medicao de profundidade, margem voz sobre musica e bombeamento. Em fala real sobre a trilha mx_124: sem ducking 0 dB e margem -5,8 dB; com 12 dB a margem fica 6,4 dB (reprova D2) e so passa com `--music-gain -8` (14,4 dB).
+  - `blind.py`: revisao cega A/B (nomes e tags tirados, lado aleatorio, pagina lado a lado, chave fora da pasta, `reveal` imprime o comando do ledger). Testado com dois reels reais.
+  - `render.mjs --shutter N --shutter-angle`: motion blur por subquadros (tmix). Quadrado a 20 px por quadro: 0 pixels de borda cinza sem blur, 2400 com 4 subquadros a 360 graus; 7,7 fps contra 22 fps.
+- Bateria offline: `python tests/run_all.py` 73 passados, 0 falhas (32 com `--skip-browser`), 07/12/2026.
+- Tarefa B (cortes contra batidas, reel real "Teste antes de pagar", Sistemas, 23,5 s, trilha mx_124): o `review.py` nao acha corte duro (as juntas sao varreduras), e os "17 de 17" da sessao do reel eram circulares (os cortes saem da mesma grade do detect). Medida independente: 13 eventos lidos dos pixels do MP4 (maximos locais da energia de movimento) contra as batidas do librosa na trilha: 8 de 13 a no maximo 1 quadro (62%) contra 14% de acaso; 12 de 13 a no maximo 2 quadros contra 28%; os tres cortes duros (4,40 s, 6,33 s, 8,27 s) caem em 0, 0 e -1 quadro. No audio misturado do MP4 (com efeitos): 7 de 13. Acima do acaso, entao nenhum ajuste nem rerender; o arquivo entregue nao foi mexido.
 - Repositorio publico: https://github.com/producoestiagopaulino-source/motionproof (ramo main).
 
 ## Em aberto
-- Ideias avaliadas em 07/12/2026 no motionmaxxing (Apache-2.0: aproveitar a ideia, escrever codigo proprio, sem copiar): 1) orcamento de enfase como regra medida (no maximo 25% dos beats sao "o ponto", CTA no maximo 25% do filme, veto a objeto fixo em 3 ou mais planos; hoje so esta escrito em references/direction.md); 2) teste de pureza do seek (cada quadro deve ser funcao pura do tempo); 3) revisao cega A/B (lado aleatorio, nota, veredito que volta ao ledger); 4) motion blur por subquadros e grao no render; 5) mixagem com ducking previsivel da voz sobre a trilha.
+- Orcamento de enfase no nivel do roteiro (no maximo 25% dos beats sao "o ponto", CTA no maximo 25% do filme, veto a objeto fixo em 3 ou mais planos) ficou de fora: precisa de storyboard estruturado, hoje so esta escrito em references/direction.md.
+- `beats.py check --report` usa os cortes do `review.py`, que so ve corte duro; filme feito de varreduras precisa de `--cuts` vindo do projeto.
+- Grao no render (parte da ideia 4 do motionmaxxing) nao feito: so o blur.
+- E1: limites (3 coisas, 20% dos segundos) calibrados em 14 filmes; revisar quando houver mais filmes com veredito do Tiago.
+- seekcheck nao cobre Remotion (puro por construcao; provar renderizando o mesmo quadro duas vezes).
 - Captura de marca por site, voz, efeitos e musica, regra de flash vermelho.
 - Valores de zona segura de TikTok e Shorts sao aproximados.
 - Checagem de DOM para Remotion (hoje so pelos pixels do MP4 e helpers no codigo).
 - Limites das regras W: W4 avisa demais em titulo de 2 linhas alinhado a esquerda no vertical; W5 nao ve revelacao por opacidade ou mascara; W6 nao ve barra em SVG ou canvas; W7 usa faixa fixa de cinza.
 - Sem teste proprio para `data-diegetic` nas regras W e para cada escape individual.
-- `beats.py detect` nao distingue tempo forte: a primeira batida detectada pode nao ser o primeiro tempo do compasso; ouvir uma vez antes de usar como `--offset`.
+- `beats.py detect` nao distingue tempo forte: ouvir uma vez antes de usar como `--offset`.
 
 ## Pendente do Tiago
-- Nada. Decisoes tomadas em 13/11: loudness -14 LUFS com pico -2 dBTP (data/targets.json) e perfil `profiles/default-vertical.json`; nome motionproof mantido (repositorios homonimos sao de outros donos).
+- Nada. Decisoes de 13/11: loudness -14 LUFS com pico -2 dBTP (data/targets.json), perfil `profiles/default-vertical.json`, nome motionproof mantido.
+- O filme da Helen Cristina (`Projects\helen-cristina-hyperframes`) reprova no seekcheck: o render direto nao e afetado, mas um render de trecho (`--from`) ou rolar a linha do tempo mostra o brilho do canto. Corrigir so se for refazer trecho.
 
 ## Armadilhas
 - Commits usam o e-mail noreply do GitHub, nao o pessoal.
 - Fixtures de video sao geradas pelo ffmpeg em pasta temporaria; nada binario no repositorio.
-- librosa roda em venv isolado (nao esta no Python do sistema): instalar so quando precisar de `detect`.
+- librosa roda em venv isolado (uv, Python 3.12), nunca no Python do sistema; apagar o venv ao fechar.
+- `seekcheck` compara por PSNR (80 dB), nao por byte: o primeiro quadro frio de um filme real difere do quadro quente em 1 nivel de poucos pixels.
+- `duck.py check` compara com a musica original: o nivel de cama (`--music-gain`) nao conta como ducking, passe o mesmo valor nos dois comandos.
+- Heredoc do bash come barra invertida: ao editar Python com regex ou `\s` use Edit ou arquivo, nao `python - <<EOF`.

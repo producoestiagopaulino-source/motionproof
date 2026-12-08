@@ -72,6 +72,17 @@ def build(tmp):
     ff("-f", "lavfi", "-i", "color=c=black:s=%s:d=3:r=30" % s, *enc, j("black.mp4"))
     # full-frame black/white alternation at 5 Hz (10 transitions per second)
     ff("-f", "lavfi", "-i", "color=c=black:s=%s:d=3:r=30,geq=lum='if(lt(mod(N\\,6)\\,3)\\,16\\,235)':cb=128:cr=128" % s, *enc, j("flash.mp4"))
+    # six squares in six separate cells, all moving: a crowd of foci for emphasis.py
+    cells = [(135, 160), (405, 160), (135, 480), (405, 480), (135, 800), (405, 800)]
+    parts = ["color=c=0x101828:s=%s:d=4:r=30[v0]" % s]
+    for k, (cx, cy) in enumerate(cells, 1):
+        parts.append("color=c=0xff8a00:s=70x70:r=30:d=4[q%d]" % k)
+    for k, (cx, cy) in enumerate(cells, 1):
+        parts.append("[v%d][q%d]overlay=x='%d+50*sin(t*3+%d)':y='%d+50*cos(t*2+%d)':shortest=1[v%d]" % (k - 1, k, cx, k, cy, k, k))
+    ff("-filter_complex", ";".join(parts), "-map", "[v%d]" % len(cells), *enc, j("busy.mp4"))
+    # voice-like tone bursts (0-2 s of every 4 s) and a pink-noise bed, 10 s, for duck.py
+    ff("-f", "lavfi", "-i", "aevalsrc='0.5*sin(2*PI*220*t)*(lt(mod(t,4),2))':s=48000:d=10", j("voice.wav"))
+    ff("-f", "lavfi", "-i", "anoisesrc=c=pink:a=0.25:r=48000:d=10", j("bed.wav"))
     return j
 
 
@@ -142,6 +153,34 @@ def main():
         expect("beats: check", [PY, os.path.join(S, "beats.py"), "check", "--bpm", "120", "--fps", "30", "--cuts", "1.0,1.27"], 0, r"1 of 2 cuts")
         expect("beats: detect needs --audio", [PY, os.path.join(S, "beats.py"), "detect"], 2, r"needs --audio")
 
+        E = lambda f, *a: [PY, os.path.join(S, "emphasis.py"), j(f)] + list(a)
+        expect("emphasis: one mover passes E1", E("silent.mp4"), 0, r"^E1 emphasis budget\s+PASS")
+        expect("emphasis: six movers warn E1 (exit 0)", E("busy.mp4"), 0, r"^E1 emphasis budget\s+WARN")
+        expect("emphasis: --strict turns the warning into FAIL", E("busy.mp4", "--strict"), 1, r"^E1 emphasis budget\s+FAIL")
+        expect("emphasis: higher --limit accepts the crowd", E("busy.mp4", "--limit", "8", "--strict"), 0, r"^E1 emphasis budget\s+PASS")
+
+        B = lambda *a: [PY, os.path.join(S, "blind.py")] + list(a)
+        ab = j("ab")
+        out = expect("blind: prepare writes left, right, page and an outside key", B("prepare", j("good-raw.mp4"), j("silent.mp4"), "--out", ab, "--seed", "3"), 0, r"blind pair ready")
+        okb = all(os.path.isfile(os.path.join(ab, f)) for f in ("left.mp4", "right.mp4", "compare.html")) and os.path.isfile(ab + ".key.json") and not os.path.exists(os.path.join(ab, "key.json"))
+        rc, tags = sh(["ffprobe", "-v", "error", "-show_entries", "format_tags", "-of", "json", os.path.join(ab, "left.mp4")])
+        okb = okb and "encoder" not in tags.lower() and "good-raw" not in tags and "silent" not in tags
+        results.append(("blind: folder has no key and the copies carry no tags", okb)); print("%s  blind: folder has no key and the copies carry no tags" % ("PASS" if okb else "FAIL"))
+        key = json.load(open(ab + ".key.json", encoding="utf-8"))
+        expect("blind: reveal names the picked original", B("reveal", ab, "--pick", "left"), 0, r"picked left: .*%s" % re.escape(os.path.basename(key["left"])))
+        sides = set()
+        for sd in range(1, 9):
+            d = j("ab%d" % sd)
+            sh(B("prepare", j("good-raw.mp4"), j("silent.mp4"), "--out", d, "--seed", str(sd)))
+            sides.add(json.load(open(d + ".key.json", encoding="utf-8"))["left"])
+        results.append(("blind: seeds give both orders", len(sides) == 2)); print("%s  blind: seeds give both orders" % ("PASS" if len(sides) == 2 else "FAIL"))
+        expect("blind: refuses a folder that is not empty", B("prepare", j("good-raw.mp4"), j("silent.mp4"), "--out", ab), 2, r"not empty")
+
+        DK = lambda *a: [PY, os.path.join(S, "duck.py")] + list(a)
+        expect("duck: mix writes the mix and the ducked bed", DK("mix", "--voice", j("voice.wav"), "--music", j("bed.wav"), "--out", j("duck-mix.wav"), "--ducked-out", j("bed-ducked.wav")), 0, r"music -12 dB under the voice")
+        expect("duck: check passes on the ducked bed", DK("check", "--voice", j("voice.wav"), "--music", j("bed.wav"), "--ducked", j("bed-ducked.wav")), 0, r"D1 depth\s+PASS[\s\S]*D2 margin\s+PASS[\s\S]*D3 pumping\s+PASS")
+        expect("duck: check fails on the music without ducking", DK("check", "--voice", j("voice.wav"), "--music", j("bed.wav"), "--ducked", j("bed.wav")), 1, r"D1 depth\s+FAIL")
+
         led = j("ledger.jsonl")
         L = lambda *a: [PY, os.path.join(S, "ledger.py"), a[0], "--ledger", led] + list(a[1:])
         expect("ledger: first film accepted", L("add", "--brand", "acme", "--film", "f1", "--concept", "countdown", "--track", "t1", "--exit", "iris-on-logo", "--transition", "match-cut"), 0, r"recorded f1")
@@ -197,6 +236,19 @@ def main():
             expect("render: template to mp4", ["node", os.path.join(S, "render.mjs"), os.path.join(ROOT, "templates", "film.html"), out_mp4], 0, r"180 frames\s+1080x1920@30")
             expect("render: stills", ["node", os.path.join(S, "render.mjs"), os.path.join(ROOT, "templates", "film.html"), "--still", "0.5,3", "--out", j("stills")], 0, r"still-3_00\.png")
             expect("review: rendered template passes with events", rv("template.mp4", "--expect", "6", "--exit-required"), 0, r"cuts \(events\): 2\.00, 4\.00")
+            expect("seekcheck: seek-pure mover passes S1", ["node", os.path.join(S, "seekcheck.mjs"), os.path.join(FX, "mover.html"), "--count", "5"], 0, r"^S1 seek purity\s+PASS")
+            expect("seekcheck: template passes S1", ["node", os.path.join(S, "seekcheck.mjs"), os.path.join(ROOT, "templates", "film.html"), "--count", "5"], 0, r"^S1 seek purity\s+PASS")
+            expect("seekcheck: path-dependent page fails S1", ["node", os.path.join(S, "seekcheck.mjs"), os.path.join(FX, "impure.html"), "--count", "5"], 1, r"^S1 seek purity\s+FAIL")
+            RM = lambda out, *a: ["node", os.path.join(S, "render.mjs"), os.path.join(FX, "mover.html"), j(out), "--to", "0.4"] + list(a)
+            expect("render: sharp mover", RM("sharp.mp4"), 0, r"12 frames\s+360x640@30")
+            expect("render: --shutter 4 keeps the frame count", RM("blur.mp4", "--shutter", "4", "--shutter-angle", "360"), 0, r"12 frames .*shutter 4 sub-frames, 360 deg")
+
+            def mid_pixels(f):
+                r = subprocess.run(["ffmpeg", "-v", "error", "-i", j(f), "-vf", "select=eq(n\\,6),format=gray", "-frames:v", "1", "-f", "rawvideo", "-"], capture_output=True)
+                return sum(1 for v in r.stdout if 45 < v < 120)
+            a, b = mid_pixels("sharp.mp4"), mid_pixels("blur.mp4")
+            results.append(("render: shutter smears the edge (%d vs %d mid-grey pixels)" % (a, b), a < 200 and b > 1500))
+            print("%s  render: shutter smears the edge (%d vs %d mid-grey pixels)" % ("PASS" if a < 200 and b > 1500 else "FAIL", a, b))
             expect("probe: template passes", ["node", os.path.join(S, "probe.mjs"), os.path.join(ROOT, "templates", "film.html")], 0, r"GATE probe: PASS")
     finally:
         if keep:

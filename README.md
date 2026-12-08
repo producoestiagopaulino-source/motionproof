@@ -15,9 +15,13 @@ It works with any agent that reads a `SKILL.md` folder. Everything runs locally 
 | `probe.mjs` | HTML / HyperFrames page | L1 text size, L2 WCAG contrast against the real pixels under the text, L3 platform safe zone, L4 text clipped by the frame, L5 reading time; warns on overlapping text, page chrome and the slide-deck look (kicker over headline, left-anchored slide layout, typed headline, progress bar, stock UI card), FAIL with `--strict-style` |
 | `review.py` | any MP4 (also Remotion, editors) | R1 render, R2 dead air and mid-film freezes, R3 ending (end hold, exit move), R4 flashes (WCAG-style), R5 detail inside the safe-zone margins, R6 loudness, true peak, silent tail, fade-out; writes a contact sheet with the margins drawn |
 | `ledger.py` | the film's ingredients | rejects a combination that repeats the brand's recent films or any rejected one; suggests unused options |
+| `emphasis.py` | any MP4 | E1 emphasis budget: separate things moving at once, per second (a reading; warns over 3 at once for more than 20 % of the seconds) |
+| `seekcheck.mjs` | HTML / HyperFrames page | S1 seek purity: the same instants seeked forward, backward and shuffled must give the same picture (PSNR 80 dB or more) |
 | `master.py` | MP4 or audio | two-pass loudness normalisation to a delivery target, fade-out, video copied |
+| `duck.py` | voice and music stems | music lowered by a fixed depth under the voice, then D1 depth, D2 voice-over-music margin, D3 pumping measured |
+| `blind.py` | two MP4 versions | blind A/B: names and tags stripped, random left and right, a side-by-side page, the key kept outside the folder |
 | `beats.py` | BPM, or a track (`--audio`, needs librosa) | beat grid in frames, real bpm and beats of a track, and how many cuts land on a beat against what chance would give |
-| `render.mjs` | HTML / HyperFrames page | deterministic frame-by-frame MP4 or stills |
+| `render.mjs` | HTML / HyperFrames page | deterministic frame-by-frame MP4 or stills; `--shutter N` averages N sub-frames per frame for motion blur |
 | `doctor.mjs` | the machine | Node, Python, FFmpeg, browser, free disk |
 
 Every gate has a number, an exit code and a documented blind spot (`references/review.md`).
@@ -55,7 +59,7 @@ Remotion: copy `adapters/remotion/` into your `src/`, use `ease('land')`, `safeB
 ```
 python tests/run_all.py
 ```
-Builds video fixtures with FFmpeg's generators (no fonts, no network) in a temporary folder, runs every script, checks exit codes and key lines, and deletes the folder. Browser tests are skipped when no browser is present. Current result: 42 passed.
+Builds video fixtures with FFmpeg's generators (no fonts, no network) in a temporary folder, runs every script, checks exit codes and key lines, and deletes the folder. Browser tests are skipped when no browser is present. Current result: 73 passed (32 without a browser).
 
 ## Layout
 
@@ -63,7 +67,7 @@ Builds video fixtures with FFmpeg's generators (no fonts, no network) in a tempo
 SKILL.md              the workflow the agent follows
 references/           direction, motion catalog, formats, sound, review, adapters
 data/                 zones, loudness targets, motion tokens, ledger vocabulary (edit these, not the code)
-scripts/              doctor, render, probe, review, master, beats, ledger (+ cdp.mjs, a tiny DevTools client)
+scripts/              doctor, render, probe, review, emphasis, seekcheck, master, duck, beats, blind, ledger (+ cdp.mjs, a tiny DevTools client)
 templates/            film.html and kit.js, a dependency-free seek-safe runtime
 adapters/             Remotion helpers and HyperFrames notes
 tests/                run_all.py and HTML fixtures
@@ -75,6 +79,9 @@ tests/                run_all.py and HTML fixtures
 - The flash check approximates the WCAG general-flash rule; it is not a certified photosensitivity test and ignores the red-flash rule.
 - `probe.mjs` cannot read Remotion's DOM; Remotion films get design-time helpers and the pixel checks.
 - Safe-zone values change when platforms change their interface; they live in `data/zones.json`.
+- `emphasis.py` counts regions, not importance, and cannot know that a crowd is the idea: it is a reading, not part of `review.py`'s RESULT.
+- `seekcheck.mjs` proves repeatability on this browser and machine only.
+- `duck.py` finds the voice by energy; a loud breath or room noise counts as voice, and the margin is a level, not intelligibility.
 - Passing every gate means nothing measurable is broken. It does not mean the film is good.
 
 ## License
@@ -96,6 +103,8 @@ MIT. See `LICENSE` and `NOTICE`.
 **Cara de slide:** o `probe.mjs` avisa quando o filme parece apresentação ou tela de aplicativo genérica: linha pequena em cima do título (W3), título encostado à esquerda com mídia, subtítulo ou duas linhas (W4), título digitado letra a letra (W5), barra de progresso (W6) e cartão de interface com saudação, bolinha de status, "rótulo · valor" ou texto cinza (W7). É aviso; `--strict-style` reprova e `--skip W4,W6` desliga regra por regra. Quando o padrão é a ideia, marque o elemento com `data-allow-<nome>` ou `data-ui` e explique no `NOTE.md`.
 
 **Português na tela:** o texto em português ocupa mais espaço que o inglês; planeje o layout no texto final, corte palavras antes de diminuir a letra e use `toLocaleString('pt-BR')` para números.
+
+**Novidades de 07/12/2026:** `emphasis.py` (quantas coisas se movem ao mesmo tempo), `seekcheck.mjs` (cada quadro depende só do tempo), `duck.py` (música abaixa uma quantidade fixa sob a voz e o script mede a profundidade, a margem e o bombeamento), `blind.py` (comparação cega A/B) e `render.mjs --shutter` (motion blur por subquadros).
 
 **Testes:** `python tests/run_all.py` gera os vídeos de teste com o FFmpeg numa pasta temporária, roda tudo e apaga a pasta.
 

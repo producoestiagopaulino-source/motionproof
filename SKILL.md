@@ -58,13 +58,17 @@ npx remotion still <Comp> film/stills/f60.png --frame=60                        
 node "SKILL/scripts/render.mjs" film/index.html film/draft.mp4 --scale 0.5
 node "SKILL/scripts/probe.mjs" film/index.html --zones reels
 python "SKILL/scripts/review.py" film/draft.mp4 --zones reels --expect <seconds> --exit-required
+python "SKILL/scripts/emphasis.py" film/draft.mp4                                              (how many things move at once; a reading)
+node "SKILL/scripts/seekcheck.mjs" film/index.html                                             (HTML / HyperFrames: is every frame a pure function of time?)
 ```
 `probe.mjs` reads the live DOM (HTML and HyperFrames): L1 size, L2 contrast, L3 safe zone, L4 clipped text, L5 reading time; it also warns on the slide-deck look (W3 kicker over headline, W4 slide layout, W5 typed headline, W6 progress bar, W7 stock UI card). Add `--strict-style` when the brief asks for cinema, not interface; a pattern that is the idea gets `data-allow-<name>` or `data-ui` and a line in `NOTE.md` (table in `references/review.md`). `review.py` reads the pixels of any MP4 (also Remotion and edited files): R1 render, R2 dead air, R3 ending, R4 flashes, R5 safe-zone pixels, R6 sound. Open `sheet.jpg` from the review folder: the red bands are the platform margins. Describe every sheet frame in one sentence (what is on screen, where the eye goes) before you judge anything.
+
+`emphasis.py` counts the separate things moving at once, per second (E1 warns when more than 20 % of the seconds have more than 3); it counts regions, not importance, so a film that is a crowd on purpose says so in `NOTE.md`. `seekcheck.mjs` (S1) seeks the same instants forward, backward and shuffled and compares the pixels: a FAIL means a frame depends on the path (state kept between seeks, `Math.random`, a glow left by a later scene), so a segment render, a scrub or `--shutter` will differ from the full render. Run it before any `--shutter` render.
 
 Fix in this order: untrue or broken; the idea; the handoffs between beats; hierarchy and scale; timing; surface; sound. A FAIL is fixed, never argued. A WARN is looked at and either fixed or explained in `NOTE.md`.
 
 ### 7. Sound
-Music on the grid: `python "SKILL/scripts/beats.py" grid --bpm <bpm> --fps 30 --duration <s>` gives beat frames for cuts and hits. With librosa installed (optional, Python 3.12+), `beats.py detect --audio <track> --fps 30` finds the real bpm and beat times of the track, so no tempo is typed by hand. If a sound tool is available in the environment (a sound-effects bank, an audio analysis tool), use it to pick and place hits. Silence before the big hit; pull music down under reading. Then:
+Music on the grid: `python "SKILL/scripts/beats.py" grid --bpm <bpm> --fps 30 --duration <s>` gives beat frames for cuts and hits. With librosa installed (optional, Python 3.12+), `beats.py detect --audio <track> --fps 30` finds the real bpm and beat times of the track, so no tempo is typed by hand. If a sound tool is available in the environment (a sound-effects bank, an audio analysis tool), use it to pick and place hits. Silence before the big hit; pull music down under reading. With a voice-over, `duck.py mix --voice v.wav --music m.wav --out mix.wav --ducked-out m-ducked.wav` lowers the music by a fixed 12 dB under the voice (starting 0.12 s before it), and `duck.py check --voice v.wav --music m.wav --ducked m-ducked.wav` measures the depth, the voice-over-music margin (10 dB or more) and pumping between phrases (D1-D3); use `--music-gain` to set the bed level. Optional motion blur from real motion: `render.mjs ... --shutter 4 --shutter-angle 180` (4 times slower, seek-pure pages only). Then:
 ```
 python "SKILL/scripts/master.py" film/final-raw.mp4 film/final.mp4 --target reels --fade 1.0
 ```
@@ -76,6 +80,8 @@ python "SKILL/scripts/beats.py" check --bpm <bpm> --report film/final-review/rep
 python "SKILL/scripts/beats.py" check --audio <track> --report film/final-review/report.json   # real beats, plus the chance baseline (needs 8+ cuts)
 python "SKILL/scripts/ledger.py" add --brand "<brand>" --film <name> <the same axes as in step 3>
 ```
+Choosing between two versions: `python "SKILL/scripts/blind.py" prepare a.mp4 b.mp4 --out review-ab` strips names and tags, shuffles left and right and writes a side-by-side page; give the reviewer the folder only, never `review-ab.key.json`; `blind.py reveal review-ab --pick left|right|tie` names the winner and prints the `ledger.py verdict` line.
+
 Write `NOTE.md`: the idea and why; each beat and what it buys; what is real and what is illustrative; the gate lines copied from `probe.mjs` and `review.py`; the one-sentence frame descriptions; what you would still improve. Never write that the film is good: write what you checked. When the viewer reacts, record it: `ledger.py verdict --film <name> --verdict approved|rejected --note "<their words>"`. A rejected combination is blocked for every future film.
 
 ## Never ship
@@ -97,6 +103,6 @@ Write `NOTE.md`: the idea and why; each beat and what it buys; what is real and 
 | `references/review.md` | every gate, its number, what it cannot see |
 | `references/adapters.md` | HTML, HyperFrames and Remotion contracts |
 | `data/*.json` | zones, loudness targets, motion tokens, ledger vocabulary (edit these, not the scripts) |
-| `scripts/` | doctor, render, probe, review, master, beats, ledger |
+| `scripts/` | doctor, render, probe, review, emphasis, seekcheck, master, duck, beats, blind, ledger |
 | `templates/` | `film.html` and the dependency-free `kit.js` runtime |
 | `adapters/` | Remotion helpers and the HyperFrames notes |

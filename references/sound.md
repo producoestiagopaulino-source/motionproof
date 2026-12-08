@@ -13,12 +13,13 @@
 
 ## Voice
 Write lines at about 2.5-3 words per second, one short line per beat. On-screen words land 0-2 frames before they are heard.
+Under a voice the music steps back by a known amount, not by a compressor's guess: `python scripts/duck.py mix --voice v.wav --music m.wav --out mix.wav --ducked-out m-ducked.wav --depth 12 --music-gain -8`, then `duck.py check` (D1 depth, D2 margin of 10 dB or more, D3 pumping). A full-level track needs a lower bed too: 12 dB of ducking alone left 6.4 dB of margin on a real track. Then `master.py` for loudness.
 
 ## Delivery targets (`data/targets.json`)
 | target | integrated | true peak |
 |---|---|---|
-| reels, tiktok, shorts, youtube | -14 LUFS | -1 dBTP |
-| web, podcast | -16 LUFS | -1 dBTP |
+| reels, tiktok, shorts, youtube | -14 LUFS | -2 dBTP |
+| web, podcast | -16 LUFS | -2 dBTP |
 | broadcast | -23 LUFS | -1 dBTP |
 Tolerance in review.py: +-1.5 LU. `master.py` gets there with a two-pass linear loudnorm and leaves the video stream untouched. If a project has its own house target, add it to the JSON and use `--target`.
 

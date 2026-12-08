@@ -1,0 +1,9 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;width:540px;height:960px;overflow:hidden;background:#101828}
+#b{position:absolute;top:400px;left:0;width:120px;height:120px;background:#ff8a00}
+</style></head><body><div data-composition-id="main" data-width="540" data-height="960" data-duration="3"><div id="b"></div></div>
+<script>
+// impure on purpose: the position drifts a little on every call, so it depends on how many seeks came before
+window.__duration = 3; let drift = 0;
+window.__seek = (t) => { drift += 3; document.getElementById('b').style.left = (50 + t * 100 + drift) + 'px'; };
+</script></body></html>

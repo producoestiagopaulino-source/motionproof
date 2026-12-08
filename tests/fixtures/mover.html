@@ -1,0 +1,9 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;width:360px;height:640px;overflow:hidden;background:#101828}
+#b{position:absolute;top:260px;left:0;width:120px;height:120px;background:#ff8a00}
+</style></head><body><div data-composition-id="main" data-width="360" data-height="640" data-duration="1"><div id="b"></div></div>
+<script>
+// pure function of time: 600 px per second = 20 px per frame at 30 fps
+window.__duration = 1;
+window.__seek = (t) => { document.getElementById('b').style.left = (20 + t * 600) + 'px'; };
+</script></body></html>
