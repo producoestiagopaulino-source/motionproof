@@ -4,11 +4,13 @@ A film corrected one remark at a time comes back with the rest of the same famil
 
 ## Workflow
 1. **Write the contract first** (step 1b of the skill, before the storyboard). `python scripts/contrato.py --init > contrato.json` gives a template; every line is yours to change. One span per stretch of the film with its own rules; `--list-rules` shows the rules and the gate behind each.
-2. **Lint it**: `python scripts/contrato.py contrato.json --lint [film]`. Unknown family or rule names, a span that ends after the film, a film-wide rule inside a span, `contacts_present` without the list of contacts: exit 2 with every reason.
-3. **Audit the build against it once**, before building the rest: read the code for every overlay, camera move, effect and sound that is active in each span and strike what the contract forbids. The whole family leaves together, not the one item that was named.
-4. **Declare the layers in the cues file** (`sfx`, `visual`, `camera`, `overlay`: any list of `{"t","dur","kind","bbox"}`): the audit can only see what is declared, and it tells you what it could not classify.
-5. **Run the audit**: `python scripts/contrato.py contrato.json film.mp4 [--manifest speech.json] [--transcribe]`. Exit 1 on any violated rule.
-6. **One visual pass** from `OUT/REVISAO.md`: the pack (`OUT/pack`) holds dense frames around every event in every span, entry strips and native-size crops of what only eyes can judge. Every "no" is a violation. Show the film only after this pass.
+2. **Lint it and preflight the code and the assets**: `python scripts/contrato.py contrato.json --lint [film]`. Unknown family or rule names, a span that ends after the film, a film-wide rule inside a span, `contacts_present` without the list of contacts: exit 2 with every reason. With `"source"` (code folders) it runs `code_lint.py` against the families the spans forbid (scaleX on a strip = wipe, rotateX = pageflip, `<Sparkle/>` = sparkle, a jitter = shake, `@remotion/transitions` = transition: FAIL) plus the layout checks (line-height under 1.12 with upper-case accents FAILS; overflow hidden by a big title, a video without trim: WARN). With `"assets"` (every reused file: logo animation, clip, image) it runs `asset_probe.py` on each: blank frames, where its own animation settles, alpha, sound, a sheet of the whole asset, and the approved recipe from `"recipes"`. Seconds, no render. Run it after every code change.
+3. **Reuse = copy the approved recipe.** An asset used in an approved film is used the same way (trim, freeze, fade, mask, alpha, audio) unless the contract says otherwise; a new use is a new recipe, checked on the asset sheet frame by frame (first, last, the settle frame) and registered after approval. Inventing a recipe for a known asset (a raw logo video with its black frame 0 and its coin spin) is what broke a reviewed film.
+4. **Stills before the render**: `node scripts/stills.mjs src/index.ts <Comp> --out qa/stills --cues cues.json --contract contrato.json` (Remotion; one bundle, one browser: about 15 s for a handful of frames) renders frame 0, the last frame, every cue -1/0/+2/+6 frames and every span edge, and a sheet. Run the layout checklist below on it, and give the sheet and the code to an independent reviewer now, not after the final render. Fix everything they find in one pass, then render once.
+5. **Audit the build against it once**, before building the rest: read the code for every overlay, camera move, effect and sound that is active in each span and strike what the contract forbids. The whole family leaves together, not the one item that was named.
+6. **Declare the layers in the cues file** (`sfx`, `visual`, `camera`, `overlay`: any list of `{"t","dur","kind","bbox"}`): the audit can only see what is declared, and it tells you what it could not classify.
+7. **Run the audit**: `python scripts/contrato.py contrato.json film.mp4 [--manifest speech.json] [--transcribe]`. Exit 1 on any violated rule.
+8. **One visual pass** from `OUT/REVISAO.md`: the pack (`OUT/pack`) holds dense frames around every event in every span, entry strips and native-size crops of what only eyes can judge. Every "no" is a violation. Show the film only after this pass.
 
 ## The contract file
 ```json
@@ -24,6 +26,19 @@ A film corrected one remark at a time comes back with the rest of the same famil
     "crops": [{"name": "icons", "bbox": [0.1, 0.6, 0.8, 0.15], "t": 66.0}]}]}
 ```
 Paths are relative to the contract file. A `speech` span is measured with its `[from, to]` as the speech window (speech.py and picture.py run once per span, on a copy of the manifest); a `graphic` span is audited from the cues and left to the eyes.
+
+## Layout checklist (stills and the final pack)
+Every film, every span; each item failed a reviewed film that passed every measured gate:
+- frame 0 is a picture (never black, never blank) and the last frame leaves by the declared exit;
+- upper-case with accents: the acute, the cedilla and the tail of the Q clear the line above and stay inside their strip (line-height 1.12 or more);
+- big numerals and titles are whole while they enter: no piece of a glyph left by a mask or an overflow;
+- nothing (post-it, sticker, icon, doodle) sits on a badge, a title, the logo or a date that matters;
+- every text is at or above the format minimum, outside the platform margins, on screen long enough to read;
+- every layer enters and leaves by its declared move (fade by default): no dry cut, no pop between two frames;
+- reused assets follow their approved recipe: no black frame 0, none of the asset's own animation the recipe cuts, no box of its own background.
+
+## One command for the chain
+`python scripts/pipeline.py pipeline.json` runs preflight -> stills (stop: look) -> render -> mix (`mixvoice.py`) -> master -> contract, skipping every step whose command and inputs did not change, and prints the seconds of each step (also in `pipeline-times.jsonl`). A layout fix reruns stills and render, not the voice; a mix fix reruns mix, master and contract, not the render.
 
 ## What the audit reports
 - **Layers active in each span**, classified by family (`data/contract.json`: whole words of the cue `kind`, e.g. `wipe-in` is `wipe`): forbidden, allowed, or unclassified (a REVIEW row; `"strict_kinds": true` makes it a failure).

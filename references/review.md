@@ -34,6 +34,8 @@ Opt-outs: `data-texture`, `data-diegetic`, `data-ui`, `data-allow-unsafe`, `data
 | R4 flashes | more than 6 opposing luminance transitions (more than 3 flashes) in any 1 s, in any of 9 screen cells; transitions are swings of 0.1 relative luminance with the darker side under 0.8 |
 | R5 safe zones | persistent edges (in two consecutive samples 0.5 s apart) cover 1.2 % or more of a margin band; WARN by default, FAIL with `--strict-zones` |
 | R7 a/v parity | the audio and video streams differ by more than `--av-parity` (0.15 s) or start apart (a truncated mix passes R1-R6 because the silent tail is measured inside the audio only) |
+| R8 blips | a run of 1-3 frames sits outside both neighbours (mean luma 40 levels beyond their range) or is a short flat run between two pictures: the black frame 0 of an embedded clip at a cut, a white pop. R4 counts strobing and R2 flat runs over 3 frames, so a single foreign frame passed both on a reviewed film (`--blip-max` allows designed ones) |
+| R9 first frame | frame 0 is one flat colour: WARN, FAIL with `--first-frame-required` (set by a contract with `first_frame_full`) |
 | R6 sound | integrated loudness off target by more than 1.5 LU, true peak above target, silent tail over 0.3 s, and with `--fade-required` no 6 dB drop in the last 0.25 s |
 A frame "changes" when at least 0.1 % of the analysis pixels move by 4 levels or more, so small text moving on a large ground still counts.
 

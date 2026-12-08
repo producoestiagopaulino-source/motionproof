@@ -220,6 +220,7 @@ def main():
         expect("speech, picture, frames, plan and proof gates (tests/test_speech.py)", [PY, os.path.join(ROOT, "tests", "test_speech.py")], 0, r"\d+ passed, 0 failed|SKIP")
         expect("master fixed-gain fallback and G1 uniform gain (tests/test_master.py)", [PY, os.path.join(ROOT, "tests", "test_master.py")], 0, r"\d+ passed, 0 failed|SKIP")
         expect("requirements contract (tests/test_contrato.py)", [PY, os.path.join(ROOT, "tests", "test_contrato.py")], 0, r"\d+ passed, 0 failed|SKIP")
+        expect("preflight: asset probe, code lint, R8/R9, pipeline, mixvoice (tests/test_preflight.py)", [PY, os.path.join(ROOT, "tests", "test_preflight.py")], 0, r"\d+ passed, 0 failed")
         expect("doctor runs", ["node", os.path.join(S, "doctor.mjs"), "--min-free", "0"], 0, r"READY")
         rc, out = sh(["node", "-e", "import('./scripts/cdp.mjs').then(m=>console.log(m.findBrowser()||''))"], cwd=ROOT)
         if "--skip-browser" in sys.argv or not out.strip():

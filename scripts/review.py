@@ -18,6 +18,9 @@ Gates (FAIL = exit 1):
   R5 safe zones  persistent detailed edges (text-like) inside the platform overlay margins; WARN, FAIL with --strict-zones.
                  Pixels cannot tell text from texture: open sheet.jpg (the red bands are the margins) before you act on it.
   R7 a/v parity  audio and video last the same (--av-parity, 0.15 s) and start together; a truncated mix passes R1-R6
+  R8 blips       no run of 1-3 frames unlike both neighbours (mean luma outside their range by 40 levels, or a short flat
+                 run between pictures): the black frame 0 of an embedded clip at a cut, a white pop (--blip-max to allow)
+  R9 first frame frame 0 has a picture (WARN; FAIL with --first-frame-required, which a contract with first_frame_full sets)
   R6 sound       integrated loudness within +-1.5 LU of the target; true peak <= target; silent tail <= 0.3 s;
                  with --fade-required the last 0.25 s is >= 6 dB below the 2 s before it
 Writes DIR/sheet.jpg (contact sheet with the margins drawn), DIR/report.json. Facts and numbers, no taste verdicts.
@@ -40,6 +43,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "..", "data")
 MOVE_SHARE = 0.001   # a frame 'changes' when at least 0.1 % of analysis pixels move by >= 4 levels (small text on a big ground counts)
 FLAT_STD, FLAT_RNG = 1.5, 8
+BLIP = 40               # R8: gray levels a 1-3 frame run must sit outside both neighbours
 
 
 def die(msg, code=2):
@@ -261,6 +265,8 @@ def main():
     ap.add_argument("--flat-gap-max", type=float, default=0.0, help="R2: a flat field this short (s) between two shots is a WARN, not a FAIL (a designed colour beat between chapters)")
     ap.add_argument("--av-parity", type=float, default=0.15, help="R7: largest allowed difference (s) between the audio and the video duration")
     ap.add_argument("--zone-density", type=float, default=0.012, help="R5: share of persistent edge pixels in a margin band that counts")
+    ap.add_argument("--blip-max", type=int, default=0, help="R8: foreign 1-3 frame runs allowed (a designed flash frame)")
+    ap.add_argument("--first-frame-required", action="store_true", help="R9: frame 0 must have a picture (FAIL instead of WARN)")
     ap.add_argument("--frames", type=int, default=12)
     ap.add_argument("--events")
     ap.add_argument("--profile")
@@ -399,6 +405,32 @@ def main():
             worst, cell = c, k
     flashes = worst // 2
     gate("R4", "flashes", "FAIL" if worst > 6 else "PASS", "max %d opposing transitions (~%d flashes) in 1 s%s; limit 3 flashes" % (worst, flashes, (" in cell %d" % cell) if cell >= 0 else ""))
+
+    # R8: 1-3 frames that belong to neither neighbour (a black frame at a cut, frame 0 of an embedded clip, a white pop).
+    # R4 counts strobing (> 3 per second) and R2 flat runs over 3 frames; a single foreign frame passes both.
+    blips, i = [], 1
+    while i < n - 1:
+        hit = 0
+        for L in (1, 2, 3):
+            j = i + L
+            if j >= n:
+                break
+            run, a_, b_ = MEAN[i:j], MEAN[i - 1], MEAN[j]
+            lo, hi = min(a_, b_) - BLIP, max(a_, b_) + BLIP
+            short_flat = all(flat[i:j]) and not flat[i - 1] and not flat[j]
+            if short_flat or all(x < lo for x in run) or all(x > hi for x in run):
+                hit = L
+                break
+        if hit:
+            blips.append("%.2f s (%d f, mean %.0f between %.0f and %.0f)" % (i / fps, hit, sum(MEAN[i:i + hit]) / hit, MEAN[i - 1], MEAN[i + hit]))
+            i += hit
+        else:
+            i += 1
+    gate("R8", "blips", "FAIL" if len(blips) > a.blip_max else "PASS", ("%d foreign frame run(s): %s" % (len(blips), "; ".join(blips[:6]))) if blips else "no 1-3 frame run unlike both neighbours")
+
+    # R9: the first frame is the cover and the first impression: one flat colour there is a choice the contract must make
+    st = "PASS" if not flat[0] else ("FAIL" if a.first_frame_required else "WARN")
+    gate("R9", "first frame", st, "frame 0 has a picture (std %.1f)" % STD[0] if not flat[0] else "frame 0 is one flat colour (mean %.0f)%s" % (MEAN[0], "; the contract requires a full first frame" if a.first_frame_required else ""))
 
     # R5
     zr = {}

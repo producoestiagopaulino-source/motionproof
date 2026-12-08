@@ -54,6 +54,7 @@ against the voice, so run it on the mix before mastering when mastering rides th
 - Never let the bed swell inside a pause (S1). Swell only in the opening and in the closing graphic, outside the speech span.
 - Fade the bed out linearly over about 1.3 s and keep an audible tail (R6: audible means envelope over -50 dB, silent tail at most 0.3 s): a bed mixed 26 dB under the voice can fade below that and read as a silent ending.
 - Master with a fixed gain and a limiter (`master.py --no-fade`), then check G1 (uniform gain). The speech gates are read before mastering.
+- `scripts/mixvoice.py` applies all of the above in one pass (voice untouched, leveled bed 22 LU under, effects 0.2 s at -32 dB to the voice peak, linear fade with an audible tail, exact duration, optional mux of the film before mastering). Start from it; change a number only with the gate that asks for it.
 
 ## picture.py: the motion against the clip behind it (P0-P5)
 Every film frame in the speech span is matched to the clip (scale and shift searched per frame, regularised so flat or

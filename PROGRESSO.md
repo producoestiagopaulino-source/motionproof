@@ -1,4 +1,4 @@
-# motionproof - progresso (08/12/2026, 17:10)
+# motionproof - progresso (08/12/2026, 22:30)
 
 ## Pronto
 - Skill completa: SKILL.md (9 passos), references/, data/ (zonas seguras, loudness, tokens, vocabulario), templates/.
@@ -28,8 +28,24 @@
 - `contrato.py` + `data/contract.json` + `references/contrato.md`: contrato de requisitos por trecho (`forbid` familias, `allow`, `require` regras), `--init`, `--lint`, `--list-rules`; audita as camadas que os cues declaram em cada trecho, tabela regra x resultado com evidencia (speech.py, picture.py, review.py, gain.py rodados por trecho), sai com 1 se houver violacao, e gera `REVISAO.md` e o pacote de quadros e recortes para a unica revisao visual. Regra que nao deu para medir e NOT MEASURED, nunca PASS; `--strict` reprova isso e WARN. SKILL.md ganhou o passo 1b (escrever o contrato antes de codar).
 - Testes: `tests/test_master.py` (8) e `tests/test_contrato.py` (15), ligados no `run_all.py`.
 
+## Feito em 08/12/2026, parte 3 (preflight: menos erro, menos render)
+- Origem: o filme novo de medicao (reel com voz, 38 s) levou 3 renders completos, ~11 remixes, 5 rodadas de layout; com todos os gates em PASS a revisao independente deu 6/10 (quadro preto na entrada do clipe do logo, giro do logo, tarja varrida, virada de pagina, estrelas, acento batendo na linha de cima). O filme nao foi entregue.
+- `asset_probe.py`: le todos os quadros de um ativo reaproveitado (quadros vazios no inicio e no fim, quadro em que a animacao propria assenta, alfa com decodificador libvpx para VP9, audio, cor dos cantos), tira com primeiro, ultimo, o de assentar e 6 do meio (alfa sobre magenta) e imprime a receita aprovada de um arquivo de receitas (`--recipes` ou `MOTIONPROOF_RECIPES`).
+- `code_lint.py`: le o codigo (tsx/jsx/ts/js/html/css) antes do render: familias wipe (scaleX/clip-path/mascara animados), transition, pageflip (rotateX/Y), sparkle (Star/Sparkle), shake; layout: line-height < 1.12 (FAIL com maiuscula acentuada), overflow perto de fonte >= 120 px, video sem trim, Math.random. FAIL so na familia que o contrato proibe; `lint-ok: motivo` na linha libera.
+- `review.py`: R8 (1-3 quadros que nao pertencem a nenhum vizinho; `--blip-max`) e R9 (quadro 0 vazio; FAIL com `--first-frame-required`).
+- `contrato.py`: campos `source`, `assets`, `recipes`; `--lint` roda o preflight (code_lint + asset_probe) e sai com 1 em padrao proibido; o audit completo inclui as linhas de codigo e ativos; familias novas `pageflip` e `sparkle`; regras `no_blips`, `first_frame_full`, `asset_recipe`, `layout_clean`, `entries_exits`; template ja com esses defaults; `REVISAO.md` traz o checklist fixo de layout.
+- `stills.mjs` (Remotion): um bundle e um navegador, quadro 0, ultimo, cada cue -1/0/+2/+6, bordas dos trechos, folha de contato; medido num reel real: 4 stills em 15 s (bundle 9 s) contra 2-3 min de render completo. Apaga o bundle no fim.
+- `pipeline.py`: cadeia em um comando com cache por etapa (comando + conteudo das entradas + saidas presentes), pausa para olhar depois dos stills (`stop`), tempo por etapa no fim e em `pipeline-times.jsonl`.
+- `mixvoice.py`: a mix de referencia de filme com voz (voz intocada, cama filtrada e nivelada 22 LU abaixo, efeitos 0,2 s a -32 dB do pico da voz, fade linear com cauda audivel, duracao exata, mux do pre-master).
+- Docs: SKILL.md (passos 1b, 1c, 5 e o comando unico), references/contrato.md (preflight, receita, stills, checklist de layout, pipeline), review.md (R8, R9), speech.md (mixvoice), README.
+- Testes: `tests/test_preflight.py` (29), ligado no `run_all.py`.
+
 ## Em aberto
-- EM ANDAMENTO (08/12): medir contrato.py e picture.py num filme novo e completo (reel Eventos 2027 da Brilho, em `projectx-videos`); o que o filme revelar de ajuste no motionproof entra aqui. Estado e bloqueios no `PROGRESSO.md` do projectx-videos.
+- Medicao no filme novo concluida (08/12); o filme foi parado e apagado sem entrega. Ajustes que ele revelou: parte 3 acima.
+- code_lint e por arquivo, nao por trecho de tempo: padrao usado so fora da fala (abertura) reprova se a familia for proibida em algum trecho; marcar `lint-ok: motivo`.
+- R8 olha a media de luminancia: um quadro estranho com o mesmo brilho dos vizinhos (cor diferente, mesma luz) passa; quadro vazio curto e pego.
+- stills.mjs so Remotion (HTML usa `render.mjs --still`); o bundle copia a pasta public (no Windows nao ha symlink): projeto com public de GB leva mais tempo no bundle.
+- Varredura/tarja/virada nao tem gate de pixel; so o lint do codigo e o checklist.
 - Contrato: familias e palavras do `data/contract.json` crescem com o uso; sem OCR (contatos e icones inteiros ficam para os olhos); trecho `graphic` so e auditado pelos cues.
 - G1 compara janelas de 1 s por RMS: um limitador muito forte em parte alta aparece como descida e so reprova acima de 3 dB.
 
@@ -57,4 +73,5 @@
 - librosa roda em venv isolado (uv, Python 3.12), nunca no Python do sistema; apagar o venv ao fechar.
 - `seekcheck` compara por PSNR (80 dB), nao por byte: o primeiro quadro frio de um filme real difere do quadro quente em 1 nivel de poucos pixels.
 - `duck.py check` compara com a musica original: o nivel de cama (`--music-gain`) nao conta como ducking, passe o mesmo valor nos dois comandos.
+- asset_probe de VP9 com alfa precisa do decodificador libvpx-vp9 (o nativo ignora o canal alfa).
 - Heredoc do bash come barra invertida: ao editar Python com regex ou `\s` use Edit ou arquivo, nao `python - <<EOF`.

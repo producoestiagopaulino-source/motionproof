@@ -27,7 +27,12 @@ It works with any agent that reads a `SKILL.md` folder. Everything runs locally 
 | `speech.py` | a film or mix, the voice stem, words, cues (needs numpy) | S0-S9: the music bed and effects against the voice, measured on the mix minus the voice: bed rising or stepping in a pause, 20 ms clicks, effects on a word, sounds cut dead before a word, speech still intact (Whisper, optional), sound and picture in sync |
 | `picture.py` | a film and the clip behind its motion (needs numpy) | P0-P5: no transition, whip, punch zoom, dim, flash, blur, dark strip or loose graphic over the speech; no graphic visible before its entrance cue; repeated footage; how much of the clip the graphics hide |
 | `frames.py` | a film and its cues | the review pack: dense frames around each event, entrance strips, native-size crops of icons and logos |
-| `proof.py` | a film and a manifest | one command: review R1-R7, speech, picture; one `proof.md` with RESULT and what was and was not measured (`references/speech.md`) |
+| `proof.py` | a film and a manifest | one command: review R1-R9, speech, picture; one `proof.md` with RESULT and what was and was not measured (`references/speech.md`) |
+| `asset_probe.py` | a reused asset (logo animation, clip, image) | every frame read: blank head/tail, where its own animation settles, alpha, sound, corner colour, a sheet; prints the approved recipe from a recipes file |
+| `code_lint.py` | the film's source (Remotion, HTML, CSS) | patterns a contract forbids (wipe, transition, page flip, sparkle, shake) and layout risks (tight line-height with accented capitals, overflow cutting a big glyph, a video from its frame 0, `Math.random`) before any render |
+| `stills.mjs` | a Remotion composition | one bundle, one browser: frame 0, last frame, every cue -1/0/+2/+6 frames, span edges, sheet (about 15 s) |
+| `pipeline.py` | a `pipeline.json` of steps | the chain in one command, each step cached on its command and inputs, a pause to look after the stills, seconds per step |
+| `mixvoice.py` | voice, bed, effects | the reference mix of a voice film (leveled bed 22 LU under, effects on words at -32 dB, linear fade with audible tail, exact length) |
 | `render.mjs` | HTML / HyperFrames page | deterministic frame-by-frame MP4 or stills; `--shutter N` averages N sub-frames per frame for motion blur |
 | `doctor.mjs` | the machine | Node, Python, FFmpeg, browser, free disk |
 

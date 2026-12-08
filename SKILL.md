@@ -33,7 +33,13 @@ Write in four lines: who watches, where (platform and aspect), what they should 
 python "SKILL/scripts/contrato.py" --init > film/contrato.json      (edit every line, then:)
 python "SKILL/scripts/contrato.py" film/contrato.json --lint
 ```
-Write the rules per time span in the client's words, before building: what MAY exist and what MAY NOT (a span with a person talking: only a slow zoom, fade-in badges and titles, a constant quiet bed and soft effects; forbidden: transition, wipe, strip, bar, vignette, whip, shake, blur, flash, punch, impact, riser, whoosh, any edit of the voice or the clip), what is required (voice at one constant gain, the bed does not move, icons and logo whole, the contacts), and the film-wide rules (audio as long as the picture, loudness, one constant master gain). A remark from the client is a rule of this file, not a one-off fix: add the whole family it belongs to. Ambiguous word ("strip", "chop", "transition"): ask once, listing what exists on screen. Details: `references/contrato.md`.
+Write the rules per time span in the client's words, before building: what MAY exist and what MAY NOT (a span with a person talking: only a slow zoom, fade-in badges and titles, a constant quiet bed and soft effects; forbidden: transition, wipe, strip, bar, vignette, whip, shake, blur, flash, punch, impact, riser, whoosh, any edit of the voice or the clip), what is required (voice at one constant gain, the bed does not move, icons and logo whole, the contacts), and the film-wide rules (audio as long as the picture, loudness, one constant master gain). A remark from the client is a rule of this file, not a one-off fix: add the whole family it belongs to. Ambiguous word ("strip", "chop", "transition"): ask once, listing what exists on screen. Details: `references/contrato.md`. List the code folders under `source` and every reused file under `assets` (with the `recipes` file): `--lint` then also reads the code for forbidden patterns and probes every asset, in seconds, before any render. Run it after every code change.
+
+### 1c. Reused assets: copy the approved use, look at the whole asset
+```
+python "SKILL/scripts/asset_probe.py" public/logo-animation.mp4 --recipes <recipes file>
+```
+A logo animation, a clip or an image already used in an approved film is used the SAME way (trim, freeze, fade, mask, alpha, audio): open the approved film's code and copy it. The probe reads every frame: blank frames at the head (a black frame 0 flashes at the cut), where the asset's own animation settles (a spin before the logo lands), alpha or a full background (a box over another ground), a soundtrack; open its `sheet.jpg` (first, last, the settle frame and the middle). Two frames from the middle are not a look. A new use is a new recipe: register it after approval.
 
 ### 2. Three ideas, then one
 Write three ideas of different kinds (see `references/direction.md`: documentary of one task, a single held shot, a countdown, a diagram that builds, an object's journey, a before/after match cut, and more). Run the cover-the-logo test on each. Pick one and write why in one line.
@@ -63,8 +69,11 @@ Pick the adapter (`references/adapters.md`):
 Build the hero moment and its hardest transition, render stills and look at them before building the rest:
 ```
 node "SKILL/scripts/render.mjs" film/index.html --still 0.5,2.2,4.0 --out film/stills      (HTML / HyperFrames)
-npx remotion still <Comp> film/stills/f60.png --frame=60                                  (Remotion)
+node "SKILL/scripts/stills.mjs" src/index.ts <Comp> --out qa/stills --cues cues.json --contract contrato.json   (Remotion, from the project folder)
 ```
+`stills.mjs` bundles once and renders frame 0, the last frame, every cue at -1/0/+2/+6 frames and every span edge (about 15 s), with a sheet. Every layout defect of a reviewed film (caption over a prop, a sticker on the badge, two captions overlapping, a title over the phone, an accent hitting the line above, a black frame at a clip's entry) shows there. Run the layout checklist of `references/contrato.md` on the stills and hand the sheet plus the code to an independent reviewer NOW; fix everything in one pass; the full render happens once.
+
+**One command for the chain:** `python "SKILL/scripts/pipeline.py" pipeline.json` (preflight -> stills, pause to look -> render -> mix -> master -> contract), each step cached on its command and inputs, seconds per step printed and logged. A layout fix does not remix the audio; a mix fix does not re-render the picture.
 
 ### 6. Draft render and checks
 ```
@@ -83,7 +92,7 @@ node "SKILL/scripts/seekcheck.mjs" film/index.html                              
 python "SKILL/scripts/proof.py" film/final.mp4 --manifest film/speech.json [--transcribe]
 python "SKILL/scripts/frames.py" film/final.mp4 --cues film/cues.json            (frames every 0.25 s around each event, entrance strips, native-size crops of icons and logos)
 ```
-`proof.py` runs review.py (R1-R7, now with audio/video parity), `speech.py` (S0-S9: the effects and the music bed against the voice, on the residue of the mix minus the voice: a bed rising or entering from nowhere in a pause, a 20 ms click, an effect on a word, a sound cut dead before a word, the speech still intact) and `picture.py` (P0-P5: against the clip behind the motion: no transition, whip, punch zoom, dim, flash, blur, dark strip or loose graphic while a person talks, no graphic visible before its entrance cue, no repeated footage, graphics cover under 35 % of the picture). It writes `proof.md` with RESULT and what was and was not measured. Gates, numbers and limits: `references/speech.md`. Open the pack from `frames.py` and describe every file; then listen once, or use `earshot` when available.
+`proof.py` runs review.py (R1-R9: R8 a 1-3 frame run unlike both neighbours, R9 a blank first frame), `speech.py` (S0-S9: the effects and the music bed against the voice, on the residue of the mix minus the voice: a bed rising or entering from nowhere in a pause, a 20 ms click, an effect on a word, a sound cut dead before a word, the speech still intact) and `picture.py` (P0-P5: against the clip behind the motion: no transition, whip, punch zoom, dim, flash, blur, dark strip or loose graphic while a person talks, no graphic visible before its entrance cue, no repeated footage, graphics cover under 35 % of the picture). It writes `proof.md` with RESULT and what was and was not measured. Gates, numbers and limits: `references/speech.md`. Open the pack from `frames.py` and describe every file; then listen once, or use `earshot` when available.
 
 **Contract audit, one pass:**
 ```
@@ -94,7 +103,7 @@ Lists every layer the cues declare in each span (forbidden / allowed / unclassif
 Fix in this order: untrue or broken; the idea; the handoffs between beats; hierarchy and scale; timing; surface; sound. A FAIL is fixed, never argued. A WARN is looked at and either fixed or explained in `NOTE.md`.
 
 ### 7. Sound
-Music on the grid: `python "SKILL/scripts/beats.py" grid --bpm <bpm> --fps 30 --duration <s>` gives beat frames for cuts and hits. With librosa installed (optional, Python 3.12+), `beats.py detect --audio <track> --fps 30` finds the real bpm and beat times of the track, so no tempo is typed by hand. If a sound tool is available in the environment (a sound-effects bank, an audio analysis tool), use it to pick and place hits. Silence before the big hit; pull music down under reading. With a voice-over, `duck.py mix --voice v.wav --music m.wav --out mix.wav --ducked-out m-ducked.wav` lowers the music by a fixed 12 dB under the voice (starting 0.12 s before it), and `duck.py check --voice v.wav --music m.wav --ducked m-ducked.wav` measures the depth, the voice-over-music margin (10 dB or more) and pumping between phrases (D1-D3); use `--music-gain` to set the bed level. Optional motion blur from real motion: `render.mjs ... --shutter 4 --shutter-angle 180` (4 times slower, seek-pure pages only). Then:
+Music on the grid: `python "SKILL/scripts/beats.py" grid --bpm <bpm> --fps 30 --duration <s>` gives beat frames for cuts and hits. With librosa installed (optional, Python 3.12+), `beats.py detect --audio <track> --fps 30` finds the real bpm and beat times of the track, so no tempo is typed by hand. If a sound tool is available in the environment (a sound-effects bank, an audio analysis tool), use it to pick and place hits. Silence before the big hit; pull music down under reading. A film with a voice starts from `mixvoice.py` (voice untouched, leveled bed 22 LU under, effects only on words at -32 dB, linear fade with an audible tail, exact duration; the rules that made S1-S6 and R6 pass on a real build). With a voice-over over a moving bed, `duck.py mix --voice v.wav --music m.wav --out mix.wav --ducked-out m-ducked.wav` lowers the music by a fixed 12 dB under the voice (starting 0.12 s before it), and `duck.py check --voice v.wav --music m.wav --ducked m-ducked.wav` measures the depth, the voice-over-music margin (10 dB or more) and pumping between phrases (D1-D3); use `--music-gain` to set the bed level. Optional motion blur from real motion: `render.mjs ... --shutter 4 --shutter-angle 180` (4 times slower, seek-pure pages only). Then:
 ```
 python "SKILL/scripts/master.py" film/final-raw.mp4 film/final.mp4 --target reels --fade 1.0
 ```
@@ -119,6 +128,8 @@ Write `NOTE.md`: the idea and why; each beat and what it buys; what is real and 
 - The same track, concept or exit as the brand's last film.
 - Page chrome as decoration: corner labels, "01 / 04" counters, timecodes, progress bars. Allowed only when it is the idea itself (a control room, a countdown): then mark it `data-diegetic` (or `data-ui` for a real product screen) and say why in `NOTE.md`.
 - Invented numbers, testimonials or interfaces shown as real.
+- A reused asset not used by its approved recipe, or looked at in fewer frames than its whole sheet; a black or blank first frame; a foreign frame at a cut (R8).
+- A layout or asset defect found only after the final render: the stills of step 5 and the early independent review are where it is found.
 - A film built without the contract of step 1b, or with a violated row in `contrato.py`. A master that raised the quiet parts (G1 FAIL).
 - With a person talking: any transition, whip, shake, zoom punch, light band or vignette over the speech; an impact, riser or whoosh on a word, or a sound cut dead before one; a music bed that rises or enters from nowhere in the pauses; a graphic that hides the subject or shows in pieces before its entrance; the client's clip repeated in two chapters; audio shorter or longer than the picture.
 
@@ -134,6 +145,6 @@ Write `NOTE.md`: the idea and why; each beat and what it buys; what is real and 
 | `references/contrato.md` | the requirements contract: write it first, audit once, review once |
 | `references/speech.md` | films over a clip and a voice: the manifest, gates S0-S9 and P0-P5, the review pack, the planner |
 | `data/*.json` | zones, loudness targets, motion tokens, ledger vocabulary (edit these, not the scripts) |
-| `scripts/` | doctor, render, probe, review, emphasis, seekcheck, master, duck, beats, blind, ledger, plan, speech, picture, frames, proof (the last four need numpy) |
+| `scripts/` | doctor, render, probe, review, emphasis, seekcheck, master, duck, beats, blind, ledger, plan, speech, picture, frames, proof (the last four need numpy); preflight: asset_probe, code_lint, stills.mjs (Remotion), pipeline, mixvoice |
 | `templates/` | `film.html` and the dependency-free `kit.js` runtime |
 | `adapters/` | Remotion helpers and the HyperFrames notes |

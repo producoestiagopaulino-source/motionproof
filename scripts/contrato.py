@@ -4,7 +4,9 @@
 Usage:
   python contrato.py --init > contrato.json          a template to fill in (generic, edit every line)
   python contrato.py --list-rules                    the rules a contract can require, and the gate behind each
-  python contrato.py contrato.json --lint [film]     check the contract itself (names, times); run it before building
+  python contrato.py contrato.json --lint [film]     check the contract itself (names, times) AND the preflight: code_lint.py on
+                                                     'source' (patterns the spans forbid) and asset_probe.py on 'assets'; run it
+                                                     before every render (seconds), exit 1 on a forbidden pattern in the code
   python contrato.py contrato.json film.mp4 [--manifest speech.json] [--out DIR] [--profile P] [--transcribe] [--no-pack] [--strict]
 
 Why: a film corrected one remark at a time comes back with the rest of the same family of defects (a "no transition in the
@@ -17,7 +19,7 @@ what MAY NOT exist, in the client's words; this script audits all of it at once:
   3. the review list: dense frames around every event, entry strips and native crops for what only eyes can judge
      (icons whole, logo whole, contacts, nothing cut) in OUT/pack and OUT/REVISAO.md.
 Contract (JSON; paths relative to the file):
-  {"title","film","manifest","cues","profile","master_input",
+  {"title","film","manifest","cues","profile","master_input","source": [code paths],"assets": [reused files],"recipes",
    "global": [film rules],
    "spans": [{"name","from","to","kind": "speech"|"graphic","forbid": [families],"require": [rules],"allow": [families],
               "contacts": [...],"crops": [{"name","bbox":[x,y,w,h],"t"}],"strict_kinds": false}]}
@@ -45,14 +47,17 @@ TEMPLATE = {
     "manifest": "speech.json",
     "cues": "cues.json",
     "master_input": "out/film-before-master.mp4",
-    "global": ["av_parity", "loudness", "ending", "no_dead_air", "master_gain_uniform"],
+    "source": [],
+    "assets": [],
+    "recipes": "",
+    "global": ["av_parity", "loudness", "ending", "no_dead_air", "no_blips", "first_frame_full", "master_gain_uniform"],
     "spans": [
         {"name": "speech", "from": 6.0, "to": 60.0, "kind": "speech",
-         "forbid": ["transition", "wipe", "strip", "bar", "vignette", "whip", "shake", "blur", "flash", "punch", "lightband", "impact", "riser", "whoosh"],
+         "forbid": ["transition", "wipe", "pageflip", "strip", "bar", "vignette", "whip", "shake", "blur", "flash", "glitch", "punch", "lightband", "sparkle", "impact", "riser", "whoosh"],
          "allow": ["zoom_slow", "fade", "badge", "title", "logo", "soft_sfx"],
-         "require": ["voice_original", "music_constant", "no_clicks", "no_dry_cut", "source_whole", "picture_untouched", "entrance_clean", "no_repeat", "cover_ok"]},
+         "require": ["voice_original", "music_constant", "no_clicks", "no_dry_cut", "source_whole", "picture_untouched", "entrance_clean", "no_repeat", "cover_ok", "layout_clean", "entries_exits"]},
         {"name": "call to action", "from": 60.0, "to": 70.0, "kind": "graphic",
-         "require": ["icons_whole", "logo_whole", "text_whole", "contacts_present", "nothing_cut"],
+         "require": ["icons_whole", "logo_whole", "asset_recipe", "text_whole", "layout_clean", "entries_exits", "contacts_present", "nothing_cut"],
          "contacts": ["phone as it must be written", "site as it must be written"],
          "crops": [{"name": "icons", "bbox": [0.1, 0.6, 0.8, 0.15], "t": 66.0}]}
     ]
@@ -146,6 +151,43 @@ def lint(c, cat, dur=None):
 
 def rel(base, p):
     return p if (not isinstance(p, str) or os.path.isabs(p)) else os.path.join(base, p)
+
+
+def preflight(c, cbase, out=None):
+    """Before any render: the code against the forbidden families of every span, and every reused asset looked at whole.
+    Returns (rows, printed lines). A missing path is an error row, not a silent skip."""
+    rows, lines = [], []
+    forbid = sorted({f for s in c.get("spans", []) for f in s.get("forbid", [])})
+    src = [rel(cbase, p) for p in c.get("source", []) if isinstance(p, str)]
+    if src:
+        res = sub("code_lint.py", src + ["--forbid", ",".join(forbid), "--json"])
+        if res[0] is None:
+            rows.append({"span": "code", "kind": "code", "rule": "code_lint", "status": "FAIL", "evidence": "code_lint.py: " + res[2]})
+        else:
+            by = {}
+            for x in res[0]["findings"]:
+                by.setdefault((x["check"], x["status"]), []).append("%s:%d %s" % (os.path.basename(x["file"]), x["line"], x["code"][:70]))
+            for (chk, st), where in sorted(by.items()):
+                rows.append({"span": "code", "kind": "code", "rule": chk, "status": st, "evidence": "%d x: %s" % (len(where), "; ".join(where[:5]))})
+            if not by:
+                rows.append({"span": "code", "kind": "code", "rule": "code_lint", "status": "PASS", "evidence": "%d files, no forbidden or risky pattern" % res[0]["files"]})
+    recipes = rel(cbase, c["recipes"]) if isinstance(c.get("recipes"), str) and os.path.isfile(rel(cbase, c["recipes"])) else None
+    for p in c.get("assets", []):
+        ap_ = rel(cbase, p)
+        args = [ap_, "--json"] + (["--recipes", recipes] if recipes else []) + (["--out", os.path.join(out, "assets", re.sub(r"[^A-Za-z0-9_.-]+", "_", os.path.basename(ap_)))] if out else [])
+        res = sub("asset_probe.py", args)
+        if res[0] is None:
+            rows.append({"span": "asset", "kind": "asset", "rule": os.path.basename(ap_), "status": "FAIL", "evidence": "asset_probe.py: " + res[2]})
+            continue
+        r = res[0]
+        rec = r.get("recipes")
+        ev = ("RECIPE: " + " / ".join(x.strip()[:200] for x in rec)) if rec else ("NO approved recipe registered" if recipes else "no recipes file in the contract")
+        ev += "; %dx%d %s s, settles at frame %d, alpha %s, audio %s; sheet %s" % (r["size"][0], r["size"][1], r["duration"], r["settle_frame"], r["alpha"], r["audio"], r["sheet"])
+        ev += ("; " + " | ".join(r["findings"])) if r["findings"] else ""
+        rows.append({"span": "asset", "kind": "asset", "rule": os.path.basename(ap_), "status": "REVIEW", "evidence": ev})
+    for r in rows:
+        lines.append("%-6s %-12s %-6s %s" % (r["span"], r["rule"][:12], r["status"], r["evidence"][:900]))
+    return rows, lines
 
 
 def span_manifest(path, span, cues, outdir):
@@ -248,7 +290,16 @@ def main():
         sys.exit(2)
     if a.lint:
         print("contract ok: %d spans, %d film rules%s" % (len(c["spans"]), len(c.get("global", [])), "" if dur is None else ", film %.1f s" % dur))
-        return
+        prow, plines = preflight(c, cbase, a.out or os.path.join(cbase, "preflight"))
+        for ln in plines:
+            print(ln)
+        if not c.get("source"):
+            print("note: no 'source' (code folders) in the contract, so the code was not read for forbidden patterns")
+        if not c.get("assets"):
+            print("note: no 'assets' (reused files: logo animation, clips) in the contract, so none was probed; with 'recipes' the approved use of each is printed")
+        bad = [r for r in prow if r["status"] == "FAIL"]
+        print("RESULT " + ("FAIL" if bad else "PASS") + " (preflight)")
+        sys.exit(1 if bad else 0)
     if not film or not os.path.isfile(film):
         die("film not found: %s (give it as the second argument or set 'film' in the contract)" % film)
     man = a.manifest or (rel(cbase, c["manifest"]) if c.get("manifest") else None)
@@ -357,7 +408,7 @@ def main():
     gg = {}
     need = {g for r in grules for g in cat["rules"][r].get("gates", [])}
     if any(g.startswith("R") for g in need):
-        res = sub("review.py", [film, "--profile", prof, "--out", os.path.join(out, "review"), "--json"])
+        res = sub("review.py", [film, "--profile", prof, "--out", os.path.join(out, "review"), "--json"] + (["--first-frame-required"] if "first_frame_full" in grules else []))
         if res[0] is None:
             errors.append("review.py: " + res[2])
         else:
@@ -374,6 +425,12 @@ def main():
         if r == "master_gain_uniform" and "G1" not in gg:
             ev = "needs master_input (the film before mastering) in the contract or the manifest"
         add("film", "require", r, st, ev)
+
+    prow, _ = preflight(c, cbase, out)
+    rows += prow
+    for r in prow:
+        if r["kind"] == "asset":
+            review_items.append({"span": "asset", "rule": "asset_recipe", "question": "Asset %s: %s" % (r["rule"], r["evidence"]), "files": [], "contacts": None})
 
     # 4. the review pack
     pack = None
@@ -413,6 +470,15 @@ def main():
     for it in review_items:
         rv += ["## %s - %s" % (it["span"], it["rule"]), it["question"]] + (["Contacts, exactly: " + " | ".join(it["contacts"])] if it.get("contacts") else [])
         rv += (["Open (in the pack): " + ", ".join(it["files"])] if it.get("files") else ["No crop or entry strip for this span: add 'crops' to the span (bbox and t) so the object is seen at native size."]) + [""]
+    rv += ["## Layout checklist (every film, every span)",
+           "- First frame: a picture, never black or blank; the last frame leaves by the declared exit.",
+           "- Upper-case with accents: the acute, the cedilla and the tail of the Q clear the line above and stay inside their strip (line-height >= 1.12).",
+           "- Big numerals and titles: whole while they enter, no piece of a glyph left by a mask or overflow.",
+           "- Nothing (post-it, sticker, icon, doodle) sits on a badge, a title, the logo or a date that matters.",
+           "- Every text at or above the minimum size of the format, outside the platform margins, on screen long enough to read.",
+           "- Every layer enters and leaves by its declared move; no dry cut of a layer, no pop between two frames.",
+           "- Reused assets (logo video, clip) follow their approved recipe: no black frame 0, no spin the recipe cuts, no box of their own background.",
+           ""]
     rv += ["## Every span", "For each forbidden family of the table above, look at the event sheets of its span: is there anything that moves like it? (a layer the cues do not declare is exactly what this pass is for)", ""]
     with open(os.path.join(out, "REVISAO.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(rv))
