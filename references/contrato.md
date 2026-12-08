@@ -31,6 +31,7 @@ Paths are relative to the contract file. A `speech` span is measured with its `[
 - **require rows**: the gates behind the rule, with their numbers as evidence. A gate that could not run (no voice stem, no clip) gives **NOT MEASURED**, never PASS; `--strict` makes WARN and NOT MEASURED fail too.
 - **review rows** (`icons_whole`, `logo_whole`, `text_whole`, `contacts_present`, `nothing_cut`): REVIEW, with the question and the files to open. They cannot fail by themselves: the audit has no eyes. Answer them in the visual pass.
 - **global rules** run review.py (R1-R7) and gain.py (G1, with `master_input`) on the film.
+- **sound gates read `master_input`** (the film before mastering) when the contract names it, because a limiter tail or the master's level riding shifts the pauses. The evidence says so (`[S gates read master_input ...]`). Without `master_input` they read `film`.
 
 Reports: `OUT/contrato.md` (table), `contrato.json`, `REVISAO.md`, `pack/`.
 

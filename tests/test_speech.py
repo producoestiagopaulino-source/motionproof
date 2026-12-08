@@ -101,6 +101,7 @@ def video_fixtures(tmp):
         ff("-i", j("clip.mp4"), "-vf", cap + ("," + extra if extra else ""), *enc, j(name))
     film("v_clean.mp4")
     film("v_strip.mp4", "drawbox=x=0:y=0:w=30:h=640:color=black:t=fill:enable='between(t,2,3.5)'")
+    film("v_strip4.mp4", "drawbox=x=0:y=0:w=14:h=640:color=black:t=fill:enable='between(t,2,3.5)'")   # 4 % of the width, real case: 44 px of 1080
     film("v_band.mp4", "drawbox=x=0:y=250:w=360:h=40:color=white@0.8:t=fill:enable='between(t,2,2.4)'")
     film("v_dim.mp4", "eq=brightness=-0.3:enable='between(t,2,2.6)'")
     film("v_blur.mp4", "gblur=sigma=10:enable='between(t,2,2.6)'")
@@ -141,6 +142,7 @@ def main():
         video_fixtures(tmp)
         PC = lambda f, m, *a: [PY, os.path.join(S, "picture.py"), j(f), "--manifest", j(m)] + list(a)
         expect("picture: clean film passes P0-P5", PC("v_clean.mp4", "pm.json"), 0, r"^P0 .*PASS[\s\S]*^P3 .*PASS[\s\S]*^P5 .*PASS[\s\S]*^RESULT PASS")
+        expect("picture: a thin dark strip (4 % of the width) on a bright clip fails P1", PC("v_strip4.mp4", "pm.json"), 1, r"^P1 .*FAIL")
         expect("picture: a loose strip on the side fails P1 or P3", PC("v_strip.mp4", "pm.json"), 1, r"^P[13] .*FAIL")
         expect("picture: a light band fails the picture gates", PC("v_band.mp4", "pm.json"), 1, r"^P[23] .*FAIL")
         expect("picture: a dim fails P2", PC("v_dim.mp4", "pm.json"), 1, r"^P2 .*FAIL.*brightness")

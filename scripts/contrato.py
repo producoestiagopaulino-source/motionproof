@@ -271,6 +271,13 @@ def main():
     pack_cues = {"sfx": [], "visual": []}
     crops, times = [], []
 
+    mi = c.get("master_input")
+    if mi is None and man:
+        mi = load_json(man, "manifest").get("master_input")
+        mi = rel(os.path.dirname(os.path.abspath(man)), mi) if mi else None
+    elif mi:
+        mi = rel(cbase, mi)
+    pre = mi if mi and os.path.isfile(mi) else None   # the film before mastering: the sound gates read it (see below)
     for s in c["spans"]:
         n, lo, hi = s["name"], float(s["from"]), float(s["to"])
         times += [lo, max(lo, hi - 0.1)]
@@ -317,7 +324,9 @@ def main():
             if any(g.startswith("P") for g in need):
                 runs.append(("picture.py", []))
             for script, more in runs:
-                res = sub(script, [film, "--manifest", mp, "--profile", prof, "--json"] + more)
+                # The sound gates measure the music and effects against the voice stem; the master's limiter release and level
+                # riding leave tails in the pauses that are not in the mix (real film: S4 +4.1 dB on the master, none on the mix).
+                res = sub(script, [pre if (pre and script == "speech.py") else film, "--manifest", mp, "--profile", prof, "--json"] + more)
                 if res[0] is None:
                     errors.append("%s on span %s: %s" % (script, n, res[2]))
                     continue
@@ -338,6 +347,8 @@ def main():
                 add(n, "require", r, "NOT MEASURED", "the gates behind this rule run on speech spans (kind speech)")
                 continue
             st, ev = gate_row(rr["gates"], gates) if man else ("NOT MEASURED", "no manifest: give --manifest (voice, words, source, cues) to measure this")
+            if pre and any(g.startswith("S") for g in rr["gates"]):
+                ev += "  [S gates read master_input, the film before mastering]"
             add(n, "require", r, st, ev + ("" if r not in ("picture_untouched", "no_loose_graphics", "sfx_off_voice") or r in s.get("require", []) else "  [added by forbid]"))
         for cr in s.get("crops", []):
             crops.append("%s=%s@%s" % (re.sub(r"[^A-Za-z0-9_-]+", "_", cr["name"]), ",".join(str(v) for v in cr["bbox"]), cr["t"]))
@@ -351,12 +362,6 @@ def main():
             errors.append("review.py: " + res[2])
         else:
             gg.update({g["id"]: g for g in res[0]["gates"]})
-    mi = c.get("master_input")
-    if mi is None and man:
-        mi = load_json(man, "manifest").get("master_input")
-        mi = rel(os.path.dirname(os.path.abspath(man)), mi) if mi else None
-    elif mi:
-        mi = rel(cbase, mi)
     if "G1" in need:
         if mi and os.path.isfile(mi):
             res = sub("gain.py", [mi, film, "--json"])

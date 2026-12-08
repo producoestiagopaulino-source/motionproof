@@ -34,7 +34,7 @@ subtracted, so the residue is music and effects only. Then, over the pauses and 
 |---|---|
 | S0 alignment | the stem does not line up with the film (coherence under 0.25; WARN under 0.5) |
 | S1 bed in pauses | more than 3 windows of 100 ms above the bed + 3 dB (music or an effect rising in a pause) |
-| S2 bed level | the bed varies more than 3 dB between pauses, or sits less than 20 dB under the voice (RMS of the voiced windows) |
+| S2 bed level | the bed varies more than 3 dB between pauses, or sits less than 20 dB under the voice (RMS of the voiced windows); WARN, never PASS, when the bed varies over the limit but the pauses add up to under 2 s (too few windows to judge it) |
 | S3 steps | a jump over 6 dB between 100 ms windows inside a pause (music entering from nowhere) |
 | S4 clicks | a 20 ms window in a pause over the bed + 4 dB (a 60 ms kick a 50 ms follower flattens) |
 | S5 cues | a strong effect (impact, riser, whoosh...) starts on a word; a soft one over -24 dB on a word; WARN when a tail runs into the next words or ends within 80 ms of one |
@@ -46,6 +46,14 @@ subtracted, so the residue is music and effects only. Then, over the pauses and 
 Residue is `min(residue, mix)`: when the mix is quieter than the stem (a mouth click the mix removed) nothing was added, so it does not count.
 Without a voice stem the residue is the raw mix and S1-S4, S6, S7 are approximate. The gate measures the music and effects
 against the voice, so run it on the mix before mastering when mastering rides the level hard; on the master the limits can read tighter.
+`contrato.py` does this by itself: with `master_input` in the contract the S gates read that film, and every other gate reads `film`.
+
+### Mixing a voice film so S1-S6 pass (learned on a real build)
+- Level the bed before it meets the voice: band-pass about 220-1800 Hz, a fast leveler (0.18 s, +-12 dB), a soft limiter, a second short leveler. A raw music track has kick and hat transients that read as clicks (S4) and steps (S3) in every pause.
+- Sound effects in speech: only on a word, at or under -24 dB against the voice peak (about -32 dB is safe), 0.2 s long. An effect in a pause is a click or a step; a long tail runs into the next word (S5 WARN).
+- Never let the bed swell inside a pause (S1). Swell only in the opening and in the closing graphic, outside the speech span.
+- Fade the bed out linearly over about 1.3 s and keep an audible tail (R6: audible means envelope over -50 dB, silent tail at most 0.3 s): a bed mixed 26 dB under the voice can fade below that and read as a silent ending.
+- Master with a fixed gain and a limiter (`master.py --no-fade`), then check G1 (uniform gain). The speech gates are read before mastering.
 
 ## picture.py: the motion against the clip behind it (P0-P5)
 Every film frame in the speech span is matched to the clip (scale and shift searched per frame, regularised so flat or
@@ -54,8 +62,8 @@ blurred frames do not wander); what does not match is measured.
 | gate | fails when |
 |---|---|
 | P0 source | the clip is not what the film shows (median match under 0.5): fix `source_start` or `speech` first |
-| P1 edge strips | an edge (left, right, top, bottom) is dark or differs from the clip's own edge by 35 levels while its inside matches, in more than 2 frames |
-| P2 camera and effects | framing outside 0.96-1.20 of the opening framing, zoom over 4 %/s, shift over 2 % of the width, match to the clip drops (whip, punch zoom), brightness off the clip by 12 levels for 2 frames (a dim, a flash, a vignette), or softer than the clip (a blur) |
+| P1 edge strips | an edge (left, right, top, bottom) is dark (under 14, or under a fifth of the clip's own edge, so a thin black strip on a bright clip counts) or differs from the clip's own edge by 35 levels while its inside matches, in more than 2 frames |
+| P2 camera and effects | framing outside 0.96-1.20 of the opening framing, zoom over 4 %/s (taken on the framing smoothed over 1 s, because the tracker moves in steps of 0.02: a slow zoom must not read as a jump, a punch zoom still does), shift over 2 % of the width, match to the clip drops (whip, punch zoom), brightness off the clip by 12 levels for 2 frames (a dim, a flash, a vignette), or softer than the clip (a blur) |
 | P3 graphics | a block differs from the clip by 40 levels outside `overlay_zones`; a declared graphic shows more than 0.25 s before its entrance cue (a logo piece waiting on screen); WARN when a graphic touches the frame edge (cut?) |
 | P4 repeats | the same footage plays twice (1.5 s or more, 4 fps fingerprints) or the clip shows outside the speech |
 | P5 cover | graphics hide more than 35 % of the picture for 0.5 s, or more than 10 % of a `protect` box for 0.5 s |

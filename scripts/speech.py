@@ -253,7 +253,11 @@ def main():
             bad.append("bed varies %.1f dB between pauses (limit %.0f)" % (var, cfg["bed_var_db"]))
         if marg is not None and marg < cfg["bed_margin_db"]:
             bad.append("voice only %.1f dB over the bed (needs %.0f)" % (marg, cfg["bed_margin_db"]))
-        G("S2", "bed level", "FAIL" if bad else "PASS", "; ".join(bad) if bad else "bed varies %.1f dB (limit %.0f); voice %s dBFS, margin %s dB (needs %.0f)" % (var, cfg["bed_var_db"], "?" if voice_db is None else "%.1f" % voice_db, "?" if marg is None else "%.1f" % marg, cfg["bed_margin_db"]),
+        # few pause windows: the variation cannot be judged, but a number over the limit must not read as PASS
+        few = len(pw) < 20 and var > cfg["bed_var_db"]
+        st2 = "FAIL" if bad else ("WARN" if few else "PASS")
+        txt2 = "; ".join(bad) if bad else "bed varies %.1f dB (limit %.0f)%s; voice %s dBFS, margin %s dB (needs %.0f)" % (var, cfg["bed_var_db"], (", only %.1f s of pause, under the 2.0 s needed to judge it" % (len(pw) / 10)) if few else "", "?" if voice_db is None else "%.1f" % voice_db, "?" if marg is None else "%.1f" % marg, cfg["bed_margin_db"])
+        G("S2", "bed level", st2, txt2,
           bed_variation_db=round(var, 1), voice_db=None if voice_db is None else round(voice_db, 1), margin_db=None if marg is None else round(marg, 1))
         # S3
         pws = set(pw)

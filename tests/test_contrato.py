@@ -48,7 +48,13 @@ def main():
     tmp = tempfile.mkdtemp(prefix="mp_contrato_")
     j = lambda n: os.path.join(tmp, n)
     try:
+        ts.audio_fixtures(tmp)
         ts.video_fixtures(tmp)
+        enc = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-t", "10"]
+        for nm, wv in (("a_good", "mix_good.wav"), ("a_kick", "mix_kick.wav")):
+            ts.ff("-stream_loop", "-1", "-i", j("clip.mp4"), "-i", j(wv), "-map", "0:v", "-map", "1:a", *enc, j(nm + ".mp4"))
+        with open(j("pm_s.json"), "w", encoding="utf-8") as f:
+            json.dump({"voice": "voice.wav", "voice_start": 0.0, "words": "words.json"}, f)
         speech = {"name": "fala", "from": 0.5, "to": 5.5, "kind": "speech", "forbid": ["wipe", "strip", "impact"], "allow": ["badge"],
                   "require": ["source_whole", "entrance_clean", "no_repeat", "voice_original"]}
         cta = {"name": "cta", "from": 5.5, "to": 6.0, "kind": "graphic", "require": ["icons_whole", "contacts_present"], "contacts": ["(00) 00000-0000"],
@@ -86,6 +92,12 @@ def main():
         with open(j("c_nom.json"), "w", encoding="utf-8") as f:
             json.dump({k: v for k, v in contract.items() if k != "manifest"}, f)
         expect("contrato: without a manifest nothing is passed that was not measured", C("c_nom.json", "v_clean.mp4"), 0, r"source_whole\s+NOT MEASURED[\s\S]*^RESULT PASS")
+        click = {"name": "fala", "from": 0.5, "to": 9.5, "kind": "speech", "require": ["no_clicks", "voice_original"]}
+        for nm, mi in (("c_pre.json", "a_kick.mp4"), ("c_nopre.json", None)):
+            with open(j(nm), "w", encoding="utf-8") as f:
+                json.dump(dict({"title": "t", "manifest": "pm_s.json", "spans": [click]}, **({"master_input": mi} if mi else {})), f)
+        expect("contrato: without master_input the sound gates read the film", C("c_nopre.json", "a_good.mp4"), 0, r"no_clicks\s+PASS", r"read master_input")
+        expect("contrato: the sound gates read master_input, the film before mastering, when it is given", C("c_pre.json", "a_good.mp4"), 1, r"no_clicks\s+FAIL.*read master_input")
         o = j("o_c.jsonv_clean.mp4")
         check("contrato: report, review list and pack are written", all(os.path.isfile(os.path.join(o, p)) for p in ("contrato.json", "contrato.md", "REVISAO.md", "pack/REVIEW.md", "pack/crops/icons.png", "pack/entries/badge_2.0.png")))
         rv = open(os.path.join(o, "REVISAO.md"), encoding="utf-8").read()

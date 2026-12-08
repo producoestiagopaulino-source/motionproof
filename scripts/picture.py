@@ -281,7 +281,8 @@ def main():
                         continue
                     ef, es = float(Fi[ys, xs].mean()), float(Sm[ys, xs].mean())
                     inner = abs(float(Fi[yi, xi].mean()) - float(Sm[yi, xi].mean()))
-                    dark_new = ef < cfg["edge_dark"] and mid > cfg["edge_mid_min"] and es >= cfg["edge_src_dark"] and es - ef >= cfg["edge_strip_delta"]
+                    # dark against the clip's own edge: a bright clip (edge 245) with a black strip of 4 % reads 16 after scaling, over the absolute 14
+                    dark_new = ef < max(cfg["edge_dark"], 0.2 * es) and mid > cfg["edge_mid_min"] and es >= cfg["edge_src_dark"] and es - ef >= cfg["edge_strip_delta"]
                     band = abs(ef - es) > cfg["edge_strip_delta"] and inner < 12
                     if dark_new or band:
                         hit.append((nm, round(ef, 0), round(es, 0)))
@@ -311,7 +312,12 @@ def main():
             if rel[act].min() < cfg["zoom_rel_min"] or rel[act].max() > cfg["zoom_rel_max"]:
                 issues.append("framing x%.2f-x%.2f of the opening (allowed %.2f-%.2f)" % (rel[act].min(), rel[act].max(), cfg["zoom_rel_min"], cfg["zoom_rel_max"]))
             k = max(1, int(round(0.5 * fps)))
-            rates = [abs(np.log(rel[i + k] / rel[i])) / (k / fps) if act[i] and act[i + k] else 0.0 for i in range(n - k)]
+            # The tracker moves in steps of 0.02, so a slow zoom of 0.16 %/s arrives as one 2 % jump (read as 4 %/s over 0.5 s).
+            # The rate is taken on the framing smoothed over 1 s: a staircase becomes its slope, a punch zoom (10 % in 0.3 s) stays a spike.
+            w_ = max(3, int(round(1.0 * fps)) | 1)
+            pad = np.pad(np.log(rel), (w_ // 2, w_ // 2), mode="edge")
+            rel_s = np.exp(np.convolve(pad, np.ones(w_) / w_, mode="valid"))
+            rates = [abs(np.log(rel_s[i + k] / rel_s[i])) / (k / fps) if act[i] and act[i + k] else 0.0 for i in range(n - k)]
             if rates and max(rates) > cfg["zoom_rate_max"]:
                 i = int(np.argmax(rates))
                 issues.append("zoom %.1f %%/s at %.1f s (limit %.0f)" % (100 * max(rates), times[i], 100 * cfg["zoom_rate_max"]))
