@@ -71,6 +71,16 @@ def main():
         else:
             skipped.append("S0-S8: the manifest has neither voice nor words")
         todo.append(("picture.py", "picture", []))
+        if mf.get("master_input"):
+            mi = mf["master_input"] if os.path.isabs(mf["master_input"]) else os.path.join(os.path.dirname(os.path.abspath(a.manifest)), mf["master_input"])
+            res = sub("gain.py", [mi, a.film, "--json"])
+            if res[0] is None:
+                errors.append("gain.py: " + (res[2] if len(res) > 2 else "failed"))
+            else:
+                gates += [dict(g, source="gain") for g in res[0]["gates"]]
+                measured += res[0].get("measured", [])
+        else:
+            skipped.append("G1: no master_input in the manifest, so a master that rode the level (dynamic loudnorm) is not caught here; master.py checks its own output")
         for script, tag, more in todo:
             res = sub(script, [a.film, "--manifest", a.manifest, "--profile", prof, "--json"] + more)
             if res[0] is None:

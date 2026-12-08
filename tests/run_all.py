@@ -134,6 +134,7 @@ def main():
         expect("review: loud soundtrack fails R6", rv("loud.mp4"), 1, r"^R6 sound \(reels\)\s+FAIL")
         expect("review: unfaded soundtrack fails --fade-required", rv("good-raw.mp4", "--fade-required"), 1, r"no fade-out")
         expect("master: normalise and fade", [PY, os.path.join(S, "master.py"), j("good-raw.mp4"), j("good.mp4"), "--target", "reels"], 0, r"out -1[3-5]\.\d LUFS")
+        expect("master: --dynamic-ok keeps loudnorm's dynamic fallback", [PY, os.path.join(S, "master.py"), j("dense.mp4"), j("dense-d.mp4"), "--target", "reels", "--dynamic-ok"], 0, r"dynamic \(--dynamic-ok\)")
         out = expect("master: dense track gets under the true-peak target", [PY, os.path.join(S, "master.py"), j("dense.mp4"), j("dense-m.mp4"), "--target", "reels"], 0, r"true peak -?[\d.]+ dBTP")
         m = re.search(r"true peak (-?[\d.]+) dBTP", out)
         rc, dd = sh(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", j("dense-m.mp4")])
@@ -217,6 +218,8 @@ def main():
         expect("remotion adapter runs under node", ["node", "-e", "import('./adapters/remotion/motionproof.ts').then(m=>{const b=m.safeBox('reels',1080,1920);if(b.left!==130||m.minFontPx(1080,1920)!==34||Math.abs(m.ease('linear')(0.5)-0.5)>1e-4)process.exit(1);console.log('ok')})"], 0, r"ok", cwd=ROOT)
 
         expect("speech, picture, frames, plan and proof gates (tests/test_speech.py)", [PY, os.path.join(ROOT, "tests", "test_speech.py")], 0, r"\d+ passed, 0 failed|SKIP")
+        expect("master fixed-gain fallback and G1 uniform gain (tests/test_master.py)", [PY, os.path.join(ROOT, "tests", "test_master.py")], 0, r"\d+ passed, 0 failed|SKIP")
+        expect("requirements contract (tests/test_contrato.py)", [PY, os.path.join(ROOT, "tests", "test_contrato.py")], 0, r"\d+ passed, 0 failed|SKIP")
         expect("doctor runs", ["node", os.path.join(S, "doctor.mjs"), "--min-free", "0"], 0, r"READY")
         rc, out = sh(["node", "-e", "import('./scripts/cdp.mjs').then(m=>console.log(m.findBrowser()||''))"], cwd=ROOT)
         if "--skip-browser" in sys.argv or not out.strip():

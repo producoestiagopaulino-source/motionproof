@@ -1,4 +1,4 @@
-# motionproof - progresso (07/12/2026, 21:30)
+# motionproof - progresso (08/12/2026, 17:10)
 
 ## Pronto
 - Skill completa: SKILL.md (9 passos), references/, data/ (zonas seguras, loudness, tokens, vocabulario), templates/.
@@ -21,7 +21,17 @@
 - Calibrado num filme real com fala: a mix aceita passa; 4 defeitos de audio injetados (estalo de 60 ms, musica subindo na pausa, impacto sobre palavra, corte seco) e 7 de imagem (faixa, banda de luz, escurecer, desfoque, zoom de impacto, caixa solta, trecho repetido) reprovam. Testes em `tests/test_speech.py` (24) e `tests/run_all.py`.
 - A voz da mix tem EQ e ganho proprios: subtrair so um ganho dava falso positivo debaixo das palavras; a funcao de transferencia mais ganho por 0,5 s resolveu. `min(residuo, mix)` evita contar o que a mix removeu (estalo de boca).
 
+## Feito em 08/12/2026, parte 2 (master e contrato)
+- `master.py` detecta o fallback do loudnorm (pergunta o `normalization_type` do segundo passe): quando seria dinamico, usa UM ganho fixo (LUFS alvo menos LUFS medido) mais limitador, e confere a propria saida com `gain.py`; sai com 1 se uma janela calma subir mais de 1 dB. Antes, num filme de fala com pausa longa, o loudnorm dinamico subia a pausa 4,4 dB (spread de 6,3 dB entre janelas de 1 s) e LUFS e pico continuavam no alvo; agora o spread cai para 0,9 dB (so o limitador nas partes altas).
+- `master.py --dynamic-ok` mantem o comportamento antigo (loudnorm dinamico) para material sem voz nem cama; com ganho fixo o limitador entra desde a primeira tentativa, e so a SUBIDA de janela calma acima de 1 dB e fatal (descida por limitador e so aviso). No filme de teste denso (cliques a +10 dBFS depois do ganho) o fixo fica em -22 LUFS e o dinamico em -15,9: e a mix que precisa baixar os golpes.
+- `gain.py` (G1, ganho uniforme do master): ganho por janela de 1 s, entrada contra saida, fora do fade final e do silencio; subida acima de 0,5 dB avisa e acima de 1 dB reprova, descida (limitador) avisa acima de 1 dB e reprova acima de 3 dB; `--expect-db` fixa a referencia. `proof.py` roda G1 quando o manifest tem `master_input`.
+- `contrato.py` + `data/contract.json` + `references/contrato.md`: contrato de requisitos por trecho (`forbid` familias, `allow`, `require` regras), `--init`, `--lint`, `--list-rules`; audita as camadas que os cues declaram em cada trecho, tabela regra x resultado com evidencia (speech.py, picture.py, review.py, gain.py rodados por trecho), sai com 1 se houver violacao, e gera `REVISAO.md` e o pacote de quadros e recortes para a unica revisao visual. Regra que nao deu para medir e NOT MEASURED, nunca PASS; `--strict` reprova isso e WARN. SKILL.md ganhou o passo 1b (escrever o contrato antes de codar).
+- Testes: `tests/test_master.py` (8) e `tests/test_contrato.py` (15), ligados no `run_all.py`.
+
 ## Em aberto
+- Contrato: familias e palavras do `data/contract.json` crescem com o uso; sem OCR (contatos e icones inteiros ficam para os olhos); trecho `graphic` so e auditado pelos cues.
+- G1 compara janelas de 1 s por RMS: um limitador muito forte em parte alta aparece como descida e so reprova acima de 3 dB.
+
 - Sugestoes nao feitas: texto ou icone cortado na borda sem clipe de referencia; peca que aparece so em parte quando nao ha clipe (precisa de plano de fundo de referencia); casar o SFX com o evento visual medido nos quadros (hoje por cues); gate de borda so mede lados, nao cantos; Whisper do render vs roteiro demora (modelo small, CPU).
 - picture.py compara por mapeamento escala+deslocamento: clipe em picture-in-picture ou girado nao e casado.
 - Orcamento de enfase no nivel do roteiro (no maximo 25% dos beats sao "o ponto", CTA no maximo 25% do filme, veto a objeto fixo em 3 ou mais planos) ficou de fora: precisa de storyboard estruturado, hoje so esta escrito em references/direction.md.

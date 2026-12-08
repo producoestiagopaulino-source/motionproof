@@ -21,7 +21,7 @@ Under a voice the music steps back by a known amount, not by a compressor's gues
 | reels, tiktok, shorts, youtube | -14 LUFS | -2 dBTP |
 | web, podcast | -16 LUFS | -2 dBTP |
 | broadcast | -23 LUFS | -1 dBTP |
-Tolerance in review.py: +-1.5 LU. `master.py` gets there with a two-pass linear loudnorm and leaves the video stream untouched. If a project has its own house target, add it to the JSON and use `--target`.
+Tolerance in review.py: +-1.5 LU. `master.py` gets there with a two-pass linear loudnorm (or, when loudnorm would silently switch to dynamic gain and ride the level, one fixed gain plus the limiter) and leaves the video stream untouched; G1 (`gain.py`) checks that the master changed the level by one constant gain, outside the fade. If a project has its own house target, add it to the JSON and use `--target`.
 
 ## Ending
 The film ends with a fade of 0.8-1.5 s on the music, together with the picture's exit move. `review.py --fade-required` checks that the last 0.25 s is at least 6 dB below the two seconds before it, and R6 fails a silent tail longer than 0.3 s (the music ended before the picture).

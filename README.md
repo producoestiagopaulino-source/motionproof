@@ -17,7 +17,9 @@ It works with any agent that reads a `SKILL.md` folder. Everything runs locally 
 | `ledger.py` | the film's ingredients | rejects a combination that repeats the brand's recent films or any rejected one; suggests unused options |
 | `emphasis.py` | any MP4 | E1 emphasis budget: separate things moving at once, per second (a reading; warns over 3 at once for more than 20 % of the seconds) |
 | `seekcheck.mjs` | HTML / HyperFrames page | S1 seek purity: the same instants seeked forward, backward and shuffled must give the same picture (PSNR 80 dB or more) |
-| `master.py` | MP4 or audio | two-pass loudness normalisation to a delivery target, fade-out, video copied |
+| `master.py` | MP4 or audio | two-pass loudness normalisation to a delivery target, fade-out, video copied; switches to one fixed gain plus limiter when loudnorm would fall back to dynamic gain, and checks its own output with `gain.py` |
+| `gain.py` | a film before and after mastering (needs numpy) | G1: the master applied one constant gain (per 1 s window, outside the fade); a quiet part raised by a dynamic normaliser fails |
+| `contrato.py` | a contract (JSON, per time span: forbid, allow, require) and the film | audits the layers active in each span and a rule x result table through the speech, picture, review and gain gates, exit 1 on a violation, and writes the review pack (`references/contrato.md`) |
 | `duck.py` | voice and music stems | music lowered by a fixed depth under the voice, then D1 depth, D2 voice-over-music margin, D3 pumping measured |
 | `blind.py` | two MP4 versions | blind A/B: names and tags stripped, random left and right, a side-by-side page, the key kept outside the folder |
 | `beats.py` | BPM, or a track (`--audio`, needs librosa) | beat grid in frames, real bpm and beats of a track, and how many cuts land on a beat against what chance would give |

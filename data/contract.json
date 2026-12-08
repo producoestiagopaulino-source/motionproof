@@ -1,0 +1,61 @@
+{
+  "_about": "Vocabulary of contrato.py: the families a cue 'kind' can belong to (matched on whole words of the kind, case-insensitive, optional plural s) and the rules a contract can require, each tied to the gates that measure it. Edit freely; words are regular-expression alternatives.",
+  "families": {
+    "picture": {
+      "transition": "transition|transicao|crossfade|dissolve|slide|push|cut",
+      "wipe": "wipe|curtain|cortina|iris|reveal",
+      "strip": "strip|stripe|faixa|band|ribbon|lowerthird",
+      "bar": "bar|barra|progress",
+      "vignette": "vignette|vinheta",
+      "whip": "whip|swish|pan",
+      "shake": "shake|tremor|jitter|rumble",
+      "blur": "blur|defocus|desfoque",
+      "flash": "flash|strobe",
+      "glitch": "glitch|chromatic|rgb",
+      "punch": "punch|smash|bump",
+      "lightband": "light|sweep|glint|sheen|shine|streak|leak"
+    },
+    "sound": {
+      "impact": "impact|hit|boom|slam|thud|hero",
+      "riser": "riser|swell|build|rise",
+      "whoosh": "whoosh|swoosh|swipe|woosh"
+    }
+  },
+  "allowed": {
+    "zoom_slow": "zoom|push-in|kenburns",
+    "fade": "fade",
+    "badge": "badge|selo|stamp|seal",
+    "title": "title|titulo|headline",
+    "logo": "logo",
+    "icon": "icon|icone",
+    "text": "text|caption|legenda|label",
+    "soft_sfx": "pop|tick|click|ping|chime|soft"
+  },
+  "rules": {
+    "voice_original": { "gates": ["S0", "S8"], "scope": "span", "text": "the voice in the mix is the stem at one constant gain, every word still there (S0 alignment and gain, S8 words)" },
+    "music_constant": { "gates": ["S1", "S2", "S3"], "scope": "span", "text": "the music bed does not rise in pauses, stays one level under the voice and does not jump (S1-S3)" },
+    "no_clicks": { "gates": ["S4"], "scope": "span", "text": "no 20 ms bump in a pause (S4)" },
+    "no_dry_cut": { "gates": ["S7"], "scope": "span", "text": "no sound stops dead right before a word (S7)" },
+    "sfx_off_voice": { "gates": ["S5", "S6"], "scope": "span", "text": "no strong effect on a word, no effect measured under the voice (S5, S6)" },
+    "av_sync": { "gates": ["S9"], "scope": "span", "text": "every strong effect is audible where its cue says and has a picture event beside it (S9)" },
+    "source_whole": { "gates": ["P0"], "scope": "span", "text": "the client's clip fills the picture and lines up with the film all through the span (P0)" },
+    "picture_untouched": { "gates": ["P1", "P2"], "scope": "span", "text": "no strip, no darkening, dim, blur, light band, punch or camera move measured against the clip (P1, P2)" },
+    "no_loose_graphics": { "gates": ["P3"], "scope": "span", "text": "nothing drawn over the speech outside the declared zones and entrances (P3)" },
+    "entrance_clean": { "gates": ["P3"], "scope": "span", "text": "no part of a graphic is visible before its entrance cue (P3 entrance check)" },
+    "no_repeat": { "gates": ["P4"], "scope": "span", "text": "no run of footage repeats elsewhere in the film (P4)" },
+    "cover_ok": { "gates": ["P5"], "scope": "span", "text": "graphics hide no more of the picture than the budget, and nothing of the protected subject (P5)" },
+    "render_ok": { "gates": ["R1"], "scope": "film", "text": "every frame has a picture and changes (R1)" },
+    "no_dead_air": { "gates": ["R2"], "scope": "film", "text": "no frozen or flat stretch (R2)" },
+    "ending": { "gates": ["R3"], "scope": "film", "text": "the film ends in motion, not on a held frame (R3)" },
+    "no_flashes": { "gates": ["R4"], "scope": "film", "text": "no more than 3 flashes in any second (R4)" },
+    "safe_zones": { "gates": ["R5"], "scope": "film", "text": "nothing persistent in the platform's margins (R5)" },
+    "loudness": { "gates": ["R6"], "scope": "film", "text": "loudness and true peak on the platform target, fade at the end (R6)" },
+    "av_parity": { "gates": ["R7"], "scope": "film", "text": "audio and video last the same (R7)" },
+    "master_gain_uniform": { "gates": ["G1"], "scope": "film", "text": "mastering applied one constant gain (G1; needs master_input)" },
+    "icons_whole": { "review": true, "scope": "span", "question": "Is every icon complete, every stroke closed or clearly meant open, nothing clipped by the frame or by its own box?" },
+    "logo_whole": { "review": true, "scope": "span", "question": "Is the logo the original, whole, opaque, with no piece visible before its entrance?" },
+    "text_whole": { "review": true, "scope": "span", "question": "Is every line of text complete, legible at phone size and inside the safe box?" },
+    "contacts_present": { "review": true, "scope": "span", "question": "Are all the contacts of the contract on screen, spelled exactly, long enough to read?" },
+    "nothing_cut": { "review": true, "scope": "span", "question": "Is anything (logo, icon, text, face) cut by the frame edge?" }
+  }
+}

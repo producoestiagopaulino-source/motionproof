@@ -15,6 +15,7 @@ Manifest (JSON, paths relative to the manifest file) - every key is optional:
   overlay_zones [[x,y,w,h],...] 0-1 boxes where graphics are always allowed (captions)
   allow_repeat  [[a,b],...] film seconds where repeated footage is on purpose
   script        text file with the spoken words (when there is no words list)
+  master_input  the film before mastering: proof.py then runs gain.py (G1, one constant master gain) on the film against it
 """
 from __future__ import annotations
 
@@ -63,7 +64,7 @@ def load_manifest(path):
     except (OSError, ValueError) as e:
         die("cannot read manifest %s: %s" % (path, e))
     base = os.path.dirname(os.path.abspath(path))
-    for k in ("voice", "words", "cues", "source", "script"):
+    for k in ("voice", "words", "cues", "source", "script", "master_input"):
         if isinstance(m.get(k), str) and not os.path.isabs(m[k]):
             m[k] = os.path.join(base, m[k])
         if isinstance(m.get(k), str) and not os.path.exists(m[k]):

@@ -28,6 +28,13 @@ Stops on missing ffmpeg, Node < 22 or less than 20 GB free. A browser (Chrome or
 ### 1. Brief
 Write in four lines: who watches, where (platform and aspect), what they should do after, what they should feel. Then the one true thing the film is for: a real feature, a real result, a real moment. State assumptions instead of stopping to ask routine questions; ask only when the brief is genuinely ambiguous (which brand, which platform, which offer).
 
+### 1b. Contract (before any code)
+```
+python "SKILL/scripts/contrato.py" --init > film/contrato.json      (edit every line, then:)
+python "SKILL/scripts/contrato.py" film/contrato.json --lint
+```
+Write the rules per time span in the client's words, before building: what MAY exist and what MAY NOT (a span with a person talking: only a slow zoom, fade-in badges and titles, a constant quiet bed and soft effects; forbidden: transition, wipe, strip, bar, vignette, whip, shake, blur, flash, punch, impact, riser, whoosh, any edit of the voice or the clip), what is required (voice at one constant gain, the bed does not move, icons and logo whole, the contacts), and the film-wide rules (audio as long as the picture, loudness, one constant master gain). A remark from the client is a rule of this file, not a one-off fix: add the whole family it belongs to. Ambiguous word ("strip", "chop", "transition"): ask once, listing what exists on screen. Details: `references/contrato.md`.
+
 ### 2. Three ideas, then one
 Write three ideas of different kinds (see `references/direction.md`: documentary of one task, a single held shot, a countdown, a diagram that builds, an object's journey, a before/after match cut, and more). Run the cover-the-logo test on each. Pick one and write why in one line.
 
@@ -78,6 +85,12 @@ python "SKILL/scripts/frames.py" film/final.mp4 --cues film/cues.json           
 ```
 `proof.py` runs review.py (R1-R7, now with audio/video parity), `speech.py` (S0-S9: the effects and the music bed against the voice, on the residue of the mix minus the voice: a bed rising or entering from nowhere in a pause, a 20 ms click, an effect on a word, a sound cut dead before a word, the speech still intact) and `picture.py` (P0-P5: against the clip behind the motion: no transition, whip, punch zoom, dim, flash, blur, dark strip or loose graphic while a person talks, no graphic visible before its entrance cue, no repeated footage, graphics cover under 35 % of the picture). It writes `proof.md` with RESULT and what was and was not measured. Gates, numbers and limits: `references/speech.md`. Open the pack from `frames.py` and describe every file; then listen once, or use `earshot` when available.
 
+**Contract audit, one pass:**
+```
+python "SKILL/scripts/contrato.py" film/contrato.json film/final.mp4 --manifest film/speech.json
+```
+Lists every layer the cues declare in each span (forbidden / allowed / unclassified), then a rule x result table: forbidden families, and the measured rules through speech.py, picture.py, review.py and gain.py, each with its numbers; exit 1 on any violated rule. It also writes `REVISAO.md` (the questions) and `pack/` (dense frames, entry strips, native crops) for what only eyes can judge (icons whole, logo whole, contacts present, nothing cut). Do the audit of the code first (strike every layer the contract forbids, the whole family), run this once, do the visual pass once, and only then show the film.
+
 Fix in this order: untrue or broken; the idea; the handoffs between beats; hierarchy and scale; timing; surface; sound. A FAIL is fixed, never argued. A WARN is looked at and either fixed or explained in `NOTE.md`.
 
 ### 7. Sound
@@ -85,6 +98,7 @@ Music on the grid: `python "SKILL/scripts/beats.py" grid --bpm <bpm> --fps 30 --
 ```
 python "SKILL/scripts/master.py" film/final-raw.mp4 film/final.mp4 --target reels --fade 1.0
 ```
+`master.py` asks loudnorm which mode it would use. When it would fall back to dynamic gain (the target needs more headroom than the true peak leaves), the pauses come up with it and a music bed rises under the breaths while LUFS and peak still land on target; so it applies ONE fixed gain (target minus measured LUFS) plus the limiter, then checks its own output with `gain.py` (G1: the gain per 1 s window against the input is constant outside the fade) and exits 1 if a quiet window was raised by more than 1 dB (a limiter taking a loud window down is reported, not fatal: when the mix has hits far above its body the loudness stays under target and the note says to lower the hits in the mix). `--dynamic-ok` keeps loudnorm's dynamic fallback, only for material with no voice or bed to protect. Give proof.py `master_input` (the film before mastering) to run G1 there too.
 
 ### 8. Final check, note, ledger
 ```
@@ -105,6 +119,7 @@ Write `NOTE.md`: the idea and why; each beat and what it buys; what is real and 
 - The same track, concept or exit as the brand's last film.
 - Page chrome as decoration: corner labels, "01 / 04" counters, timecodes, progress bars. Allowed only when it is the idea itself (a control room, a countdown): then mark it `data-diegetic` (or `data-ui` for a real product screen) and say why in `NOTE.md`.
 - Invented numbers, testimonials or interfaces shown as real.
+- A film built without the contract of step 1b, or with a violated row in `contrato.py`. A master that raised the quiet parts (G1 FAIL).
 - With a person talking: any transition, whip, shake, zoom punch, light band or vignette over the speech; an impact, riser or whoosh on a word, or a sound cut dead before one; a music bed that rises or enters from nowhere in the pauses; a graphic that hides the subject or shows in pieces before its entrance; the client's clip repeated in two chapters; audio shorter or longer than the picture.
 
 ## Files
@@ -116,6 +131,7 @@ Write `NOTE.md`: the idea and why; each beat and what it buys; what is real and 
 | `references/sound.md` | music grid, hits, loudness targets, fades |
 | `references/review.md` | every gate, its number, what it cannot see |
 | `references/adapters.md` | HTML, HyperFrames and Remotion contracts |
+| `references/contrato.md` | the requirements contract: write it first, audit once, review once |
 | `references/speech.md` | films over a clip and a voice: the manifest, gates S0-S9 and P0-P5, the review pack, the planner |
 | `data/*.json` | zones, loudness targets, motion tokens, ledger vocabulary (edit these, not the scripts) |
 | `scripts/` | doctor, render, probe, review, emphasis, seekcheck, master, duck, beats, blind, ledger, plan, speech, picture, frames, proof (the last four need numpy) |
