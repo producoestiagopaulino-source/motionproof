@@ -93,7 +93,8 @@ def main():
 
         # brand: site and colours
         for nm, code in (("site_ok", "a = 'https://sistemas.projectxsistem.com.br/'; mail = 'x@projectxsistem.com.br'"), ("site_bad", "a = 'WWW.ProjectXSistem.com.br'"),
-                         ("color_ok", "c = '#ff8a00'"), ("color_bad", "c = '#FBBF24'"), ("color_rgb", "c = 'rgba(251, 191, 36, .5)'"), ("yellow", "c = '#FFD100'")):
+                         ("color_ok", "c = '#ff8a00'"), ("color_bad", "c = '#FBBF24'"), ("color_rgb", "c = 'rgba(251, 191, 36, .5)'"), ("yellow", "c = '#FFD100'"),
+                         ("label", "            PROJECT X DIREÇÃO"), ("label_note", "// Reel Project X Direção")):
             with open(j(nm + ".ts"), "w", encoding="utf-8") as f:
                 f.write(code + "\n")
         B = lambda f, brand: [PY, os.path.join(S, "code_lint.py"), j(f + ".ts"), "--brand", brand]
@@ -105,6 +106,8 @@ def main():
         expect("brand: #FBBF24 FAILS in Project X", B("color_bad", "projectx-sistemas"), 1, r"^FAIL brand_color .*#ff8a00")
         expect("brand: the same yellow as rgba FAILS too", B("color_rgb", "projectx-direcao"), 1, r"^FAIL brand_color")
         expect("brand: #fbbf24 is not checked in client work", B("color_bad", "outro"), 0, r"0 findings")
+        expect("brand: Direcao signs only as Project X", B("label", "projectx-direcao"), 1, r"^FAIL brand_label")
+        expect("brand: a comment may name the business", B("label_note", "projectx-direcao"), 0, r"0 findings")
         expect("brand: #FFD100 only warns in Brilho", B("yellow", "brilho"), 0, r"^WARN brand_color .*#FDC912")
 
         # R8 / R9

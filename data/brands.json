@@ -1,7 +1,7 @@
 {
-  "_about": "Brand -> site and phone of the call to action, plus the colours refused (color_fail) or warned (color_warn) in its films. Source: sites_por_marca in receitas-video/receitas/sistema/sistema-brand-kit.md; change it there first. 'outro' is work for a client: the site is the client's own, so none is checked, and the signature may cite the Project X sites. Hosts are compared whole: sistemas.projectxsistem.com.br is not projectxsistem.com.br.",
+  "_about": "Brand -> site and phone of the call to action, plus the colours refused (color_fail) or warned (color_warn) in its films, and the wording refused on screen (label_fail: Direcao signs only as \"Project X\"). Source: sites_por_marca in receitas-video/receitas/sistema/sistema-brand-kit.md; change it there first. 'outro' is work for a client: the site is the client's own, so none is checked, and the signature may cite the Project X sites. Hosts are compared whole: sistemas.projectxsistem.com.br is not projectxsistem.com.br.",
   "brands": {
-    "projectx-direcao": { "site": "projectxsistem.com.br", "phone": "(11) 96579-4905", "color_fail": ["#fbbf24"] },
+    "projectx-direcao": { "site": "projectxsistem.com.br", "phone": "(11) 96579-4905", "label_fail": "project x dire[cç][aã]o", "color_fail": ["#fbbf24"] },
     "projectx-sistemas": { "site": "sistemas.projectxsistem.com.br", "phone": "(11) 96579-4905", "color_fail": ["#fbbf24"] },
     "brilho": { "site": "brilhodosmeusolhos.com.br", "phone": "(11) 94024-4769", "color_warn": ["#ffd100"] },
     "outro": { "site": null }

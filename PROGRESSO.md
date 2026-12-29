@@ -41,6 +41,7 @@
 - Testes: `tests/test_preflight.py` (29), ligado no `run_all.py`.
 
 ## Feito em 29/12/2026 (correcao do metodo de video)
+- Direção assina só "Project X" (Tiago, 29/12): `label_fail` em `data/brands.json`, reprovado pelo `code_lint.py`; teste em `test_preflight.py` (79 passam).
 - `review.py --contrato`: `end_card {start,end}` isenta so a tela parada do R2 no intervalo; quadro vazio e R3 continuam valendo. Cauda muda de exatamente 0,30 s passava do limite por arredondamento: corrigido. Medido em 3 filmes prontos (ReelDirecao6, project-x-sistemas-D, ReelBrilho9): sem `--contrato` a saida e identica a anterior; com o cartao declarado, o R2 do ReelDirecao6 passa.
 - `mixvoice.py`: fade padrao medido na cama pelo limiar do R6 (cerca de 0,4 s a 22 LU), no lugar de 1,3 s fixo; avisa quando a cama e baixa demais (26 LU ou mais). ffmpeg nunca le o teclado (tambem em `review.py` e nas etapas do `pipeline.py`).
 - `ledger.py`: so aceita rotulo de `data/vocabulary.json` (detalhe em `--note`); eixo `message`; linha antiga em texto livre aparece como BY HAND e a resposta vira NOT PROVEN, nunca "nothing repeats"; marca com ou sem `projectx-` e a mesma, e marca sem filme responde NO HISTORY; lista filmes sem veredito.

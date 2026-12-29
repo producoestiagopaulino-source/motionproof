@@ -104,6 +104,8 @@ def lint_text(path, text, forbid, brand=None, table=None):
                 add(i, fam, "FAIL" if fam in forbid else "WARN", "%s pattern%s" % (fam, " (forbidden by the contract)" if fam in forbid else ""))
         for h in wrong_sites(ln, brand, table) if brand else []:
             add(i, "brand_site", "FAIL", "%s is not the site of %s: write %s" % (h, brand, b["site"]))
+        if b.get("label_fail") and not ln.lstrip().startswith(("//", "/*", "{/*", "*")) and re.search(b["label_fail"], ln, re.I):
+            add(i, "brand_label", "FAIL", "this film signs only as \"Project X\": take the rest of the name off the screen")
         for h, rx, sev in colors:
             if rx.search(ln):
                 add(i, "brand_color", sev, "%s in a film of %s: %s" % (h, brand, table["color_hint"][h]))
