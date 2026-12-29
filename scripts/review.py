@@ -45,6 +45,7 @@ DATA = os.path.join(HERE, "..", "data")
 MOVE_SHARE = 0.001   # a frame 'changes' when at least 0.1 % of analysis pixels move by >= 4 levels (small text on a big ground counts)
 FLAT_STD, FLAT_RNG = 1.5, 8
 SILENT_DB, TAIL_MAX = -50, 0.3   # R6: below this envelope the end counts as silent, for at most this long (mixvoice.py reads both)
+FADING = 0.6             # R8: a neighbour under this share of the contrast it had 4 frames away is inside a fade, not a picture
 BLIP = 40               # R8: gray levels a 1-3 frame run must sit outside both neighbours
 
 
@@ -440,7 +441,9 @@ def main():
                 break
             run, a_, b_ = MEAN[i:j], MEAN[i - 1], MEAN[j]
             lo, hi = min(a_, b_) - BLIP, max(a_, b_) + BLIP
-            short_flat = all(flat[i:j]) and not flat[i - 1] and not flat[j]
+            # a glitch cuts to flat between two steady pictures, however dim; an eased fade through black loses contrast on the way
+            fading = flat[i - 1] or flat[j] or STD[i - 1] < FADING * STD[max(0, i - 5)] or STD[j] < FADING * STD[min(n - 1, j + 4)]
+            short_flat = all(flat[i:j]) and not fading
             if short_flat or all(x < lo for x in run) or all(x > hi for x in run):
                 hit = L
                 break

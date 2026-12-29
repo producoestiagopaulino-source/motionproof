@@ -1,6 +1,7 @@
 # motionproof - progresso (29/12/2026)
 
 ## Pronto
+- R8 (29/12): saída suave por preto em filme escuro não conta mais como quadro estranho; a regra olha se o contraste já vinha caindo, então quadro preto em cena escura e discreta reprova. Três testes novos em `tests/test_preflight.py`.
 - Skill completa: SKILL.md (9 passos), references/, data/ (zonas seguras, loudness, tokens, vocabulario), templates/.
 - Scripts: doctor, render, probe, review (R1 a R6), master, beats, ledger, e (07/12/2026) emphasis, seekcheck, duck, blind.
 - Regras de layout W3 a W7 no probe: avisos por padrao, `--strict-style` reprova, `--skip` e `data-allow-*` desligam.
