@@ -13,8 +13,8 @@ It works with any agent that reads a `SKILL.md` folder. Everything runs locally 
 | script | input | checks |
 |---|---|---|
 | `probe.mjs` | HTML / HyperFrames page | L1 text size, L2 WCAG contrast against the real pixels under the text, L3 platform safe zone, L4 text clipped by the frame, L5 reading time; warns on overlapping text, page chrome and the slide-deck look (kicker over headline, left-anchored slide layout, typed headline, progress bar, stock UI card), FAIL with `--strict-style` |
-| `review.py` | any MP4 (also Remotion, editors) | R1 render, R2 dead air and mid-film freezes, R3 ending (end hold, exit move), R4 flashes (WCAG-style), R5 detail inside the safe-zone margins, R6 loudness, true peak, silent tail, fade-out; writes a contact sheet with the margins drawn |
-| `ledger.py` | the film's ingredients | rejects a combination that repeats the brand's recent films or any rejected one; suggests unused options |
+| `review.py` | any MP4 (also Remotion, editors) | R1 render, R2 dead air and mid-film freezes, R3 ending (end hold, exit move), R4 flashes (WCAG-style), R5 detail inside the safe-zone margins, R6 loudness, true peak, silent tail, fade-out; a still end card declared in the contract is excused from R2 (`--contrato`); writes a contact sheet with the margins drawn |
+| `ledger.py` | the film's ingredients | takes labels from `data/vocabulary.json`, rejects a combination that repeats the brand's recent films or any rejected one, says which old lines it could not compare and which films have no verdict; suggests unused options |
 | `emphasis.py` | any MP4 | E1 emphasis budget: separate things moving at once, per second (a reading; warns over 3 at once for more than 20 % of the seconds) |
 | `seekcheck.mjs` | HTML / HyperFrames page | S1 seek purity: the same instants seeked forward, backward and shuffled must give the same picture (PSNR 80 dB or more) |
 | `master.py` | MP4 or audio | two-pass loudness normalisation to a delivery target, fade-out, video copied; switches to one fixed gain plus limiter when loudnorm would fall back to dynamic gain, and checks its own output with `gain.py` |
@@ -31,8 +31,8 @@ It works with any agent that reads a `SKILL.md` folder. Everything runs locally 
 | `asset_probe.py` | a reused asset (logo animation, clip, image) | every frame read: blank head/tail, where its own animation settles, alpha, sound, corner colour, a sheet; prints the approved recipe from a recipes file |
 | `code_lint.py` | the film's source (Remotion, HTML, CSS) | patterns a contract forbids (wipe, transition, page flip, sparkle, shake) and layout risks (tight line-height with accented capitals, overflow cutting a big glyph, a video from its frame 0, `Math.random`) before any render |
 | `stills.mjs` | a Remotion composition | one bundle, one browser: frame 0, last frame, every cue -1/0/+2/+6 frames, span edges, sheet (about 15 s) |
-| `pipeline.py` | a `pipeline.json` of steps | the chain in one command, each step cached on its command and inputs, a pause to look after the stills, seconds per step |
-| `mixvoice.py` | voice, bed, effects | the reference mix of a voice film (leveled bed 22 LU under, effects on words at -32 dB, linear fade with audible tail, exact length) |
+| `pipeline.py` | a `pipeline.json` of steps | the chain in one command, each step cached on its command and inputs, a pause to show the preview, no final render without a reviewed half-size draft and the approval (`--init remotion\|html` prints the chain), seconds per step |
+| `mixvoice.py` | voice, bed, effects | the reference mix of a voice film (leveled bed 22 LU under, effects at -32 dB, linear fade as long as R6 allows, exact length) |
 | `render.mjs` | HTML / HyperFrames page | deterministic frame-by-frame MP4 or stills; `--shutter N` averages N sub-frames per frame for motion blur |
 | `doctor.mjs` | the machine | Node, Python, FFmpeg, browser, free disk |
 

@@ -125,6 +125,16 @@ def main():
         expect("review: black film fails R1", rv("black.mp4"), 1, r"^R1 render\s+FAIL")
         expect("review: long end hold fails R3", rv("hold.mp4"), 1, r"^R3 ending\s+FAIL")
         expect("review: mid-film freeze fails R2", rv("freeze.mp4"), 1, r"^R2 dead air\s+FAIL.*frozen")
+        for name, card in (("card", {"start": 1, "end": 3.7}), ("late", {"start": 3.4, "end": 3.7}), ("bad", {"start": 3})):
+            with open(j(name + ".json"), "w", encoding="utf-8") as f:
+                json.dump({"end_card": card}, f)
+        expect("review: the contract's end card may stand still", rv("freeze.mp4", "--contrato", j("card.json")), 0, r"^R2 dead air\s+PASS.*end card 1\.00-3\.70")
+        with open(j("card16.json"), "w", encoding="utf-16") as f:
+            json.dump({"end_card": {"start": 1, "end": 3.7}}, f)
+        expect("review: a contract in UTF-16 (PowerShell 5) is read", rv("freeze.mp4", "--contrato", j("card16.json")), 0, r"^R2 dead air\s+PASS.*end card 1\.00-3\.70")
+        expect("review: a freeze outside the end card still fails R2", rv("freeze.mp4", "--contrato", j("late.json")), 1, r"^R2 dead air\s+FAIL.*frozen \S+-3\.40 s")
+        expect("review: the end card does not excuse R3", rv("hold.mp4", "--contrato", j("card.json")), 1, r"^R3 ending\s+FAIL")
+        expect("review: a broken end_card is refused", rv("freeze.mp4", "--contrato", j("bad.json")), 2, r"cannot read end_card")
         expect("review: 5 Hz flashing fails R4", rv("flash.mp4"), 1, r"^R4 flashes\s+FAIL")
         expect("review: marks in top margin warn R5", rv("edge.mp4"), 0, r"^R5 safe zones \(reels\)\s+WARN.*top")
         expect("review: --strict-zones turns R5 into FAIL", rv("edge.mp4", "--strict-zones"), 1, r"^R5 .*FAIL")
@@ -182,6 +192,31 @@ def main():
         expect("duck: check passes on the ducked bed", DK("check", "--voice", j("voice.wav"), "--music", j("bed.wav"), "--ducked", j("bed-ducked.wav")), 0, r"D1 depth\s+PASS[\s\S]*D2 margin\s+PASS[\s\S]*D3 pumping\s+PASS")
         expect("duck: check fails on the music without ducking", DK("check", "--voice", j("voice.wav"), "--music", j("bed.wav"), "--ducked", j("bed.wav")), 1, r"D1 depth\s+FAIL")
 
+        # the default mix, 22 LU under the voice and ending on the bed alone, has to pass R6 once mastered
+        for gap, extra, code in (("22", [], 0), ("26", [], 0), ("22", ["--fade", "3"], 1)):
+            label = "gap %s, %s" % (gap, "fade 3 s asked for" if extra else "default fade")
+            expect("mixvoice: writes the film before mastering (%s)" % label, [PY, os.path.join(S, "mixvoice.py"), "--voice", j("voice.wav"), "--music", j("bed.wav"), "--duration", "4", "--gap", gap,
+                    "--out", j("mv.wav"), "--video", j("silent.mp4"), "--mux", j("mv-pre.mp4")] + extra, 0, r"fade 3\.00 s" if extra else r"fade 0\.\d+ s")
+            sh([PY, os.path.join(S, "master.py"), j("mv-pre.mp4"), j("mv.mp4"), "--target", "reels", "--no-fade"])
+            expect("mixvoice: R6 %s (%s)" % ("fails" if code else "passes", label), rv("mv.mp4", "--expect-audio", "--fade-required"), code, r"^R6 sound \(reels\)\s+FAIL.*silent tail" if code else r"^R6 sound \(reels\)\s+PASS")
+
+        # pipeline: no final render without a reviewed draft and the approval
+        step = lambda name, code, **k: dict({"name": name, "run": '"%s" -c "%s"' % (PY.replace("\\", "/"), code)}, **k)
+        def pipe(name, *steps):
+            with open(j(name), "w", encoding="utf-8") as f:
+                json.dump({"steps": list(steps)}, f)
+            return [PY, os.path.join(S, "pipeline.py"), j(name)]
+        draft, asked, final = step("draft-review", "print('review.py')"), step("approval", "import sys; sys.exit(1) # contrato.py --lint --final"), step("render", "open('final.txt','w')", outputs=["final.txt"])
+        expect("pipeline: a final render without its gates is refused", pipe("p1.json", draft, final), 2, r"contrato\.py --lint --final")
+        p2 = pipe("p2.json", draft, asked, final)
+        expect("pipeline: a failed approval stops before the final render", p2, 1, r"approval\s+FAILED")
+        expect("pipeline: --only render does not go round the gates", p2 + ["--only", "render"], 1, r"render\s+REFUSED")
+        results.append(("pipeline: the final render never ran", not os.path.exists(j("final.txt")))); print("%s  pipeline: the final render never ran" % ("FAIL" if os.path.exists(j("final.txt")) else "PASS"))
+        expect("pipeline: gates passed, the final render runs", pipe("p3.json", draft, step("approval", "print('contrato.py --lint --final')"), final), 0, r"render\s+ran")
+        for kind in ("remotion", "html"):
+            rc, out = sh([PY, os.path.join(S, "pipeline.py"), "--init", kind])
+            expect("pipeline: --init %s has the draft and its gates" % kind, pipe("init-%s.json" % kind, *json.loads(out)["steps"]) + ["--dry"], 0, r"preview\s[\s\S]*approval\s[\s\S]*draft-review\s[\s\S]*render\s")
+
         led = j("ledger.jsonl")
         L = lambda *a: [PY, os.path.join(S, "ledger.py"), a[0], "--ledger", led] + list(a[1:])
         expect("ledger: first film accepted", L("add", "--brand", "acme", "--film", "f1", "--concept", "countdown", "--track", "t1", "--exit", "iris-on-logo", "--transition", "match-cut"), 0, r"recorded f1")
@@ -189,9 +224,22 @@ def main():
         expect("ledger: same concept as last rejected", L("check", "--brand", "acme", "--concept", "Countdown ", "--track", "t2"), 1, r"concept")
         expect("ledger: half the axes repeat rejected", L("check", "--brand", "acme", "--concept", "map-or-plan", "--track", "t9", "--exit", "iris-on-logo", "--transition", "match-cut"), 1, r"50% of the axes")
         expect("ledger: new combination accepted", L("add", "--brand", "acme", "--film", "f2", "--concept", "map-or-plan", "--track", "t2", "--exit", "curtain", "--transition", "whip-pan"), 0, r"recorded f2")
-        expect("ledger: other brand is independent", L("check", "--brand", "other", "--concept", "countdown", "--track", "t1"), 0, r"OK")
+        expect("ledger: other brand is independent", L("check", "--brand", "other", "--concept", "countdown", "--track", "t1"), 0, r"^NO HISTORY: no film of brand 'other'.*acme")
         expect("ledger: verdict", L("verdict", "--film", "f2", "--verdict", "rejected", "--note", "too busy"), 0, r"rejected")
         expect("ledger: rejected combo blocked for any brand", L("check", "--brand", "other", "--concept", "map-or-plan", "--exit", "curtain"), 1, r"rejected film f2")
+        expect("ledger: a value outside the vocabulary is refused", L("add", "--brand", "acme", "--film", "f3", "--concept", "countdown", "--track", "t3", "--exit", "fade-0.5s"), 2, r"--exit 'fade-0\.5s' is not in[\s\S]*Accepted: .*curtain")
+        expect("ledger: films without a verdict are named", L("check", "--brand", "acme", "--concept", "ui-documentary", "--track", "t8"), 0, r"1 film\(s\) of acme without a verdict.*f1")
+        old = j("old.jsonl")
+        with open(old, "w", encoding="utf-8") as f:
+            f.write('{"brand": "b", "film": "o1", "concept": "countdown: relogio da feira", "exit": "some-devagar", "track": "mx_196-lojas"}\n')
+        O = lambda *a: [PY, os.path.join(S, "ledger.py"), "check", "--ledger", old, "--brand", "b"] + list(a)
+        expect("ledger: an old free-text line is never 'nothing repeats'", O("--concept", "map-or-plan", "--exit", "curtain"), 0, r"BY HAND .*o1: exit 'some-devagar'[\s\S]*^NOT PROVEN")
+        for i, (was, now) in enumerate((("sistemas", "projectx-sistemas"), ("Direcao", "ProjectX-Direcao"))):
+            with open(j("brand%d.jsonl" % i), "w", encoding="utf-8") as f:
+                f.write(json.dumps({"brand": was, "film": "old", "concept": "countdown", "track": "t1"}) + "\n")
+            expect("ledger: %s finds the old lines of %s" % (now, was), [PY, os.path.join(S, "ledger.py"), "check", "--ledger", j("brand%d.jsonl" % i), "--brand", now, "--concept", "countdown", "--track", "t2"], 1, r"repeats the last film \(old\)")
+        expect("ledger: 'label: detail' counts as the label", O("--concept", "countdown", "--exit", "curtain"), 1, r"concept 'countdown' repeats")
+        expect("ledger: a track is compared by its id", O("--concept", "map-or-plan", "--track", "mx_196"), 1, r"track 'mx_196'")
         expect("ledger: suggest", L("suggest", "--brand", "acme"), 0, r"free: .*single-held-shot")
 
         tokens = json.load(open(os.path.join(ROOT, "data", "tokens.json"), encoding="utf-8"))["curves"]

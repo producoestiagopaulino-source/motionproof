@@ -1,4 +1,4 @@
-# motionproof - progresso (08/12/2026, 22:30)
+# motionproof - progresso (29/12/2026)
 
 ## Pronto
 - Skill completa: SKILL.md (9 passos), references/, data/ (zonas seguras, loudness, tokens, vocabulario), templates/.
@@ -12,7 +12,7 @@
   - `duck.py` (D1 a D3): musica baixa 12 dB fixos sob a voz (curva de ganho com antecipacao, nao compressor) e a medicao de profundidade, margem voz sobre musica e bombeamento. Em fala real sobre a trilha mx_124: sem ducking 0 dB e margem -5,8 dB; com 12 dB a margem fica 6,4 dB (reprova D2) e so passa com `--music-gain -8` (14,4 dB).
   - `blind.py`: revisao cega A/B (nomes e tags tirados, lado aleatorio, pagina lado a lado, chave fora da pasta, `reveal` imprime o comando do ledger). Testado com dois reels reais.
   - `render.mjs --shutter N --shutter-angle`: motion blur por subquadros (tmix). Quadrado a 20 px por quadro: 0 pixels de borda cinza sem blur, 2400 com 4 subquadros a 360 graus; 7,7 fps contra 22 fps.
-- Bateria offline: `python tests/run_all.py` 73 passados, 0 falhas (32 com `--skip-browser`), 07/12/2026.
+- Bateria offline: `python tests/run_all.py` 103 passados, 0 falhas, 29/12/2026.
 - Tarefa B (cortes contra batidas, reel real "Teste antes de pagar", Sistemas, 23,5 s, trilha mx_124): o `review.py` nao acha corte duro (as juntas sao varreduras), e os "17 de 17" da sessao do reel eram circulares (os cortes saem da mesma grade do detect). Medida independente: 13 eventos lidos dos pixels do MP4 (maximos locais da energia de movimento) contra as batidas do librosa na trilha: 8 de 13 a no maximo 1 quadro (62%) contra 14% de acaso; 12 de 13 a no maximo 2 quadros contra 28%; os tres cortes duros (4,40 s, 6,33 s, 8,27 s) caem em 0, 0 e -1 quadro. No audio misturado do MP4 (com efeitos): 7 de 13. Acima do acaso, entao nenhum ajuste nem rerender; o arquivo entregue nao foi mexido.
 - Repositorio publico: https://github.com/producoestiagopaulino-source/motionproof (ramo main).
 
@@ -40,7 +40,17 @@
 - Docs: SKILL.md (passos 1b, 1c, 5 e o comando unico), references/contrato.md (preflight, receita, stills, checklist de layout, pipeline), review.md (R8, R9), speech.md (mixvoice), README.
 - Testes: `tests/test_preflight.py` (29), ligado no `run_all.py`.
 
+## Feito em 29/12/2026 (correcao do metodo de video)
+- `review.py --contrato`: `end_card {start,end}` isenta so a tela parada do R2 no intervalo; quadro vazio e R3 continuam valendo. Cauda muda de exatamente 0,30 s passava do limite por arredondamento: corrigido. Medido em 3 filmes prontos (ReelDirecao6, project-x-sistemas-D, ReelBrilho9): sem `--contrato` a saida e identica a anterior; com o cartao declarado, o R2 do ReelDirecao6 passa.
+- `mixvoice.py`: fade padrao medido na cama pelo limiar do R6 (cerca de 0,4 s a 22 LU), no lugar de 1,3 s fixo; avisa quando a cama e baixa demais (26 LU ou mais). ffmpeg nunca le o teclado (tambem em `review.py` e nas etapas do `pipeline.py`).
+- `ledger.py`: so aceita rotulo de `data/vocabulary.json` (detalhe em `--note`); eixo `message`; linha antiga em texto livre aparece como BY HAND e a resposta vira NOT PROVEN, nunca "nothing repeats"; marca com ou sem `projectx-` e a mesma, e marca sem filme responde NO HISTORY; lista filmes sem veredito.
+- `pipeline.py`: `--init remotion|html` imprime a cadeia com previa de 6 s com som, aprovacao, rascunho em meia resolucao e `review.py`; o passo `render` e recusado sem os dois portoes antes, tambem com `--only render`. Passo sem `outputs` so confere e nao refaz os seguintes.
+- `speech.py` S5: efeito declarado que toca palavra reprova, forte ou suave, em qualquer volume (tolerancia de 0,05 s so para o erro dos tempos; sem `dur` na cue, assume 0,5 s ou mais).
+- Textos: efeito nunca sobre palavra, musica constante com fala do Tiago, zona do portao e zona de conforto, o que RESULT PASS cobre.
+
 ## Em aberto
+- Sobreposicao de texto em Remotion: `renderStill` nao da acesso ao DOM, e texto em canvas ou 3D nao tem caixa. Fica com o checklist e o revisor (HTML ja tem W1 no `probe.mjs`).
+- Terco da base vazio: o lint do projectx-videos acusou 68 amostras num filme postado; sem limiar confiavel, nao virou gate.
 - Medicao no filme novo concluida (08/12); o filme foi parado e apagado sem entrega. Ajustes que ele revelou: parte 3 acima.
 - code_lint e por arquivo, nao por trecho de tempo: padrao usado so fora da fala (abertura) reprova se a familia for proibida em algum trecho; marcar `lint-ok: motivo`.
 - R8 olha a media de luminancia: um quadro estranho com o mesmo brilho dos vizinhos (cor diferente, mesma luz) passa; quadro vazio curto e pego.

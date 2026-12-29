@@ -26,7 +26,8 @@ node "SKILL/scripts/doctor.mjs"
 Stops on missing ffmpeg, Node < 22 or less than 20 GB free. A browser (Chrome or Edge) is needed only for HTML films.
 
 ### 1. Brief
-Write in four lines: who watches, where (platform and aspect), what they should do after, what they should feel. Then the one true thing the film is for: a real feature, a real result, a real moment. State assumptions instead of stopping to ask routine questions; ask only when the brief is genuinely ambiguous (which brand, which platform, which offer).
+A film for Tiago's brands starts at `C:\Users\produ\Documents\Projects\receitas-video\CARTAO-VIDEO.md` (order, commands, numbers, his rules); where it and this file differ, the card wins.
+Write in four lines: who watches, where (platform and aspect), what they should do after, what they should feel. Then the one true thing the film is for: a real feature, a real result, a real moment. Ask only when the brief is genuinely ambiguous (which brand, platform or offer); state the other assumptions.
 
 ### 1b. Contract (before any code)
 ```
@@ -39,7 +40,7 @@ Write the rules per time span in the client's words, before building: what MAY e
 ```
 python "SKILL/scripts/asset_probe.py" public/logo-animation.mp4 --recipes <recipes file>
 ```
-A logo animation, a clip or an image already used in an approved film is used the SAME way (trim, freeze, fade, mask, alpha, audio): open the approved film's code and copy it. The probe reads every frame: blank frames at the head (a black frame 0 flashes at the cut), where the asset's own animation settles (a spin before the logo lands), alpha or a full background (a box over another ground), a soundtrack; open its `sheet.jpg` (first, last, the settle frame and the middle). Two frames from the middle are not a look. A new use is a new recipe: register it after approval.
+A logo animation, a clip or an image already used in an approved film is used the SAME way (trim, freeze, fade, mask, alpha, audio): open the approved film's code and copy it. The probe reads every frame: blank frames at the head (a black frame 0 flashes at the cut), where the asset's own animation settles (a spin before the logo lands), alpha or a full background (a box over another ground), a soundtrack; open its `sheet.jpg` (first, last, the settle frame and the middle). A new use is a new recipe: register it after approval.
 
 ### 2. Three ideas, then one
 Write three ideas of different kinds (see `references/direction.md`: documentary of one task, a single held shot, a countdown, a diagram that builds, an object's journey, a before/after match cut, and more). Run the cover-the-logo test on each. Pick one and write why in one line.
@@ -47,9 +48,9 @@ Write three ideas of different kinds (see `references/direction.md`: documentary
 ### 3. Ledger
 ```
 python "SKILL/scripts/ledger.py" suggest --brand "<brand>"
-python "SKILL/scripts/ledger.py" check --brand "<brand>" --concept <x> --opening <x> --transition <x> --camera <x> --type <x> --palette <x> --texture <x> --track <x> --exit <x>
+python "SKILL/scripts/ledger.py" check --brand "<brand>" --concept <x> --opening <x> --transition <x> --camera <x> --type <x> --palette <x> --texture <x> --track <x> --exit <x> --message <x>
 ```
-Exit 1 means the combination repeats a recent or rejected film: change the axes it names. The ledger lives in the project (`motion-ledger.jsonl`, or `$MOTIONPROOF_LEDGER`). If the project already keeps its own library of past films, read it too.
+Values are the labels of `data/vocabulary.json` (detail in `--note`). Exit 1 means the combination repeats a recent or rejected film: change the axes it names. `BY HAND` lines could not be compared: read them. The ledger lives in the project (`motion-ledger.jsonl`, or `$MOTIONPROOF_LEDGER`).
 
 ### 4. Storyboard (`STORYBOARD.md`)
 Format and safe-zone preset (`references/formats.md`), the ground/light/texture of each act, the hero moment (the frame worth a screenshot), and the beat table: time in frames, role (hook, turn, proof, close), what the viewer believes after it, what moves, entry and exit curve (`references/motion-catalog.md`), how it hands off to the next beat, and the on-screen text with its minimum reading time (`0.5 s + characters / 17`). If a beat's text does not fit its time, cut words, not time.
@@ -71,21 +72,23 @@ Build the hero moment and its hardest transition, render stills and look at them
 node "SKILL/scripts/render.mjs" film/index.html --still 0.5,2.2,4.0 --out film/stills      (HTML / HyperFrames)
 node "SKILL/scripts/stills.mjs" src/index.ts <Comp> --out qa/stills --cues cues.json --contract contrato.json   (Remotion, from the project folder)
 ```
-`stills.mjs` bundles once and renders frame 0, the last frame, every cue at -1/0/+2/+6 frames and every span edge (about 15 s), with a sheet. Every layout defect of a reviewed film (caption over a prop, a sticker on the badge, two captions overlapping, a title over the phone, an accent hitting the line above, a black frame at a clip's entry) shows there. Run the layout checklist of `references/contrato.md` on the stills and hand the sheet plus the code to an independent reviewer NOW; fix everything in one pass; the full render happens once.
+`stills.mjs` bundles once and renders frame 0, the last frame, every cue at -1/0/+2/+6 frames and every span edge (about 15 s), with a sheet. Run the layout checklist of `references/contrato.md` on it (no script sees text over text or behind an object in Remotion or canvas), hand the sheet plus the code to an independent reviewer NOW and fix everything in one pass.
 
-**One command for the chain:** `python "SKILL/scripts/pipeline.py" pipeline.json` (preflight -> stills, pause to look -> render -> mix -> master -> contract), each step cached on its command and inputs, seconds per step printed and logged. A layout fix does not remix the audio; a mix fix does not re-render the picture.
+**Then show the direction to the client:** 3 stills and 6 s with sound, half size, before building the rest. Write their words and the date in the contract's `preview_approved`: `contrato.py --lint --final` fails without it.
+
+**One command for the chain:** `python "SKILL/scripts/pipeline.py" --init remotion` (or `html`) prints a `pipeline.json` to edit; `pipeline.py pipeline.json` runs it: preflight -> stills -> mix -> preview, pause to show it -> approval -> half-size draft -> `review.py` -> final render, once -> master -> contract. Each step is cached; without a reviewed draft and the approval the final render is refused.
 
 ### 6. Draft render and checks
 ```
-node "SKILL/scripts/render.mjs" film/index.html film/draft.mp4 --scale 0.5
+node "SKILL/scripts/render.mjs" film/index.html film/draft.mp4 --scale 0.5          (Remotion: npx remotion render src/index.ts <Comp> film/draft.mp4 --scale=0.5 --muted)
 node "SKILL/scripts/probe.mjs" film/index.html --zones reels
-python "SKILL/scripts/review.py" film/draft.mp4 --zones reels --expect <seconds> --exit-required
+python "SKILL/scripts/review.py" film/draft.mp4 --zones reels --expect <seconds> --exit-required --contrato film/contrato.json
 python "SKILL/scripts/emphasis.py" film/draft.mp4                                              (how many things move at once; a reading)
 node "SKILL/scripts/seekcheck.mjs" film/index.html                                             (HTML / HyperFrames: is every frame a pure function of time?)
 ```
 `probe.mjs` reads the live DOM (HTML and HyperFrames): L1 size, L2 contrast, L3 safe zone, L4 clipped text, L5 reading time; it also warns on the slide-deck look (W3 kicker over headline, W4 slide layout, W5 typed headline, W6 progress bar, W7 stock UI card). Add `--strict-style` when the brief asks for cinema, not interface; a pattern that is the idea gets `data-allow-<name>` or `data-ui` and a line in `NOTE.md` (table in `references/review.md`). `review.py` reads the pixels of any MP4 (also Remotion and edited files): R1 render, R2 dead air, R3 ending, R4 flashes, R5 safe-zone pixels, R6 sound. Open `sheet.jpg` from the review folder: the red bands are the platform margins. Describe every sheet frame in one sentence (what is on screen, where the eye goes) before you judge anything.
 
-`emphasis.py` counts the separate things moving at once, per second (E1 warns when more than 20 % of the seconds have more than 3); it counts regions, not importance, so a film that is a crowd on purpose says so in `NOTE.md`. `seekcheck.mjs` (S1) seeks the same instants forward, backward and shuffled and compares the pixels: a FAIL means a frame depends on the path (state kept between seeks, `Math.random`, a glow left by a later scene), so a segment render, a scrub or `--shutter` will differ from the full render. Run it before any `--shutter` render.
+`emphasis.py` counts the separate things moving at once, per second (E1 warns when more than 20 % of the seconds have more than 3); it counts regions, not importance, so a film that is a crowd on purpose says so in `NOTE.md`. `seekcheck.mjs` (S1) seeks the same instants forward, backward and shuffled and compares the pixels: a FAIL means a frame depends on the path, so a segment render or `--shutter` will differ from the full render.
 
 **Film with a recorded clip or a voice** (a person talking, a product shot under the motion): one command measures the motion against them.
 ```
@@ -98,27 +101,29 @@ python "SKILL/scripts/frames.py" film/final.mp4 --cues film/cues.json           
 ```
 python "SKILL/scripts/contrato.py" film/contrato.json film/final.mp4 --manifest film/speech.json
 ```
-Lists every layer the cues declare in each span (forbidden / allowed / unclassified), then a rule x result table: forbidden families, and the measured rules through speech.py, picture.py, review.py and gain.py, each with its numbers; exit 1 on any violated rule. It also writes `REVISAO.md` (the questions) and `pack/` (dense frames, entry strips, native crops) for what only eyes can judge (icons whole, logo whole, contacts present, nothing cut). Do the audit of the code first (strike every layer the contract forbids, the whole family), run this once, do the visual pass once, and only then show the film.
+Lists every layer the cues declare in each span (forbidden / allowed / unclassified), then a rule x result table: forbidden families, and the measured rules through speech.py, picture.py, review.py and gain.py, each with its numbers; exit 1 on any violated rule. It also writes `REVISAO.md` (the questions) and `pack/` (dense frames, entry strips, native crops) for what only eyes can judge (icons whole, logo whole, contacts present, nothing cut). Do the visual pass once, and only then show the film.
 
 Fix in this order: untrue or broken; the idea; the handoffs between beats; hierarchy and scale; timing; surface; sound. A FAIL is fixed, never argued. A WARN is looked at and either fixed or explained in `NOTE.md`.
 
 ### 7. Sound
-Music on the grid: `python "SKILL/scripts/beats.py" grid --bpm <bpm> --fps 30 --duration <s>` gives beat frames for cuts and hits. With librosa installed (optional, Python 3.12+), `beats.py detect --audio <track> --fps 30` finds the real bpm and beat times of the track, so no tempo is typed by hand. If a sound tool is available in the environment (a sound-effects bank, an audio analysis tool), use it to pick and place hits. Silence before the big hit; pull music down under reading. A film with a voice starts from `mixvoice.py` (voice untouched, leveled bed 22 LU under, effects only on words at -32 dB, linear fade with an audible tail, exact duration; the rules that made S1-S6 and R6 pass on a real build). With a voice-over over a moving bed, `duck.py mix --voice v.wav --music m.wav --out mix.wav --ducked-out m-ducked.wav` lowers the music by a fixed 12 dB under the voice (starting 0.12 s before it), and `duck.py check --voice v.wav --music m.wav --ducked m-ducked.wav` measures the depth, the voice-over-music margin (10 dB or more) and pumping between phrases (D1-D3); use `--music-gain` to set the bed level. Optional motion blur from real motion: `render.mjs ... --shutter 4 --shutter-angle 180` (4 times slower, seek-pure pages only). Then:
+Music on the grid: `python "SKILL/scripts/beats.py" grid --bpm <bpm> --fps 30 --duration <s>` gives beat frames for cuts and hits. With librosa installed (optional, Python 3.12+), `beats.py detect --audio <track> --fps 30` finds the real bpm and beat times of the track, so no tempo is typed by hand. If a sound tool is available in the environment (a sound-effects bank, an audio analysis tool), use it to pick and place hits. Silence before the big hit. A film with a voice starts from `mixvoice.py`: voice untouched, constant bed 22 LU under, effects at -32 dB and never on a word, a fade R6 accepts, exact duration. When Tiago speaks the music stays low and constant: no ducking. For any other voice-over over a moving bed, `duck.py mix --voice v.wav --music m.wav --out mix.wav --ducked-out m-ducked.wav` lowers the music by a fixed 12 dB under the voice (starting 0.12 s before it), and `duck.py check --voice v.wav --music m.wav --ducked m-ducked.wav` measures the depth, the voice-over-music margin (10 dB or more) and pumping between phrases (D1-D3); use `--music-gain` to set the bed level. Optional motion blur from real motion: `render.mjs ... --shutter 4 --shutter-angle 180` (4 times slower, seek-pure pages only). Then:
 ```
 python "SKILL/scripts/master.py" film/final-raw.mp4 film/final.mp4 --target reels --fade 1.0
 ```
-`master.py` asks loudnorm which mode it would use. When it would fall back to dynamic gain (the target needs more headroom than the true peak leaves), the pauses come up with it and a music bed rises under the breaths while LUFS and peak still land on target; so it applies ONE fixed gain (target minus measured LUFS) plus the limiter, then checks its own output with `gain.py` (G1: the gain per 1 s window against the input is constant outside the fade) and exits 1 if a quiet window was raised by more than 1 dB (a limiter taking a loud window down is reported, not fatal: when the mix has hits far above its body the loudness stays under target and the note says to lower the hits in the mix). `--dynamic-ok` keeps loudnorm's dynamic fallback, only for material with no voice or bed to protect. Give proof.py `master_input` (the film before mastering) to run G1 there too.
+After `mixvoice.py` use `--no-fade`: the fade is in the mix. When loudnorm would fall back to dynamic gain (which lifts the pauses and the bed), `master.py` applies ONE fixed gain plus the limiter, checks its own output with `gain.py` (G1) and exits 1 if a quiet window was raised by more than 1 dB; if the loudness stays under target, lower the hits in the mix. `--dynamic-ok` keeps loudnorm's dynamic fallback, only for material with no voice or bed to protect. Give proof.py `master_input` (the film before mastering) to run G1 there too.
 
 ### 8. Final check, note, ledger
 ```
-python "SKILL/scripts/review.py" film/final.mp4 --zones reels --target reels --expect <s> --expect-audio --exit-required --fade-required
+python "SKILL/scripts/review.py" film/final.mp4 --zones reels --target reels --expect <s> --expect-audio --exit-required --fade-required --strict-zones --first-frame-required --contrato film/contrato.json
 python "SKILL/scripts/beats.py" check --bpm <bpm> --report film/final-review/report.json
 python "SKILL/scripts/beats.py" check --audio <track> --report film/final-review/report.json   # real beats, plus the chance baseline (needs 8+ cuts)
 python "SKILL/scripts/ledger.py" add --brand "<brand>" --film <name> <the same axes as in step 3>
 ```
+`RESULT PASS` covers only what the flags switched on: without them a blank frame 0 and detail in the margins are WARN, and a missing soundtrack passes. It never covers a wrong contact, overlapping text, reading time, taste or the idea. `end_card` in the contract excuses a still card from R2 only.
+
 Choosing between two versions: `python "SKILL/scripts/blind.py" prepare a.mp4 b.mp4 --out review-ab` strips names and tags, shuffles left and right and writes a side-by-side page; give the reviewer the folder only, never `review-ab.key.json`; `blind.py reveal review-ab --pick left|right|tie` names the winner and prints the `ledger.py verdict` line.
 
-Write `NOTE.md`: the idea and why; each beat and what it buys; what is real and what is illustrative; the gate lines copied from `probe.mjs` and `review.py`; the one-sentence frame descriptions; what you would still improve. Never write that the film is good: write what you checked. When the viewer reacts, record it: `ledger.py verdict --film <name> --verdict approved|rejected --note "<their words>"`. A rejected combination is blocked for every future film.
+Write `NOTE.md`: the idea and why; each beat and what it buys; what is real and what is illustrative; the gate lines copied from `probe.mjs` and `review.py`; the one-sentence frame descriptions; what you would still improve. When the viewer reacts, record it: `ledger.py verdict --film <name> --verdict approved|rejected --note "<their words>"`. A rejected combination is blocked for every future film.
 
 ## Never ship
 - A film nobody looked at, or gates claimed without the script lines.
@@ -129,9 +134,8 @@ Write `NOTE.md`: the idea and why; each beat and what it buys; what is real and 
 - Page chrome as decoration: corner labels, "01 / 04" counters, timecodes, progress bars. Allowed only when it is the idea itself (a control room, a countdown): then mark it `data-diegetic` (or `data-ui` for a real product screen) and say why in `NOTE.md`.
 - Invented numbers, testimonials or interfaces shown as real.
 - A reused asset not used by its approved recipe, or looked at in fewer frames than its whole sheet; a black or blank first frame; a foreign frame at a cut (R8).
-- A layout or asset defect found only after the final render: the stills of step 5 and the early independent review are where it is found.
 - A film built without the contract of step 1b, or with a violated row in `contrato.py`. A master that raised the quiet parts (G1 FAIL).
-- With a person talking: any transition, whip, shake, zoom punch, light band or vignette over the speech; an impact, riser or whoosh on a word, or a sound cut dead before one; a music bed that rises or enters from nowhere in the pauses; a graphic that hides the subject or shows in pieces before its entrance; the client's clip repeated in two chapters; audio shorter or longer than the picture.
+- With a person talking: any transition, whip, shake, zoom punch, light band or vignette over the speech; any effect on a word, or a sound cut dead before one; a music bed that rises or enters from nowhere in the pauses; a graphic that hides the subject or shows in pieces before its entrance; the client's clip repeated in two chapters; audio shorter or longer than the picture.
 
 ## Files
 | path | what |

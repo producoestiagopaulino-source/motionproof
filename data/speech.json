@@ -15,7 +15,6 @@
     "cut_drop_db": 15.0,
     "cut_near_word_s": 0.25,
     "strong_sfx": "impact|hit|boom|riser|rise|whoosh|swoosh|slam|sweep|stinger|drop|thud|crash|sub|burst",
-    "soft_sfx_max_db": -24,
     "sfx_default_dur_s": {
       "impact": 1.5,
       "boom": 2.0,
@@ -32,7 +31,7 @@
     "whisper_max_div": 0.12,
     "whisper_max_lost": 6,
     "av_parity_s": 0.15,
-    "sfx_onset_tol_s": 0.15,
+    "sfx_word_tol_s": 0.05,
     "sync_tol_s": 0.1
   },
   "picture": {

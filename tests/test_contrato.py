@@ -59,7 +59,9 @@ def main():
                   "require": ["source_whole", "entrance_clean", "no_repeat", "voice_original"]}
         cta = {"name": "cta", "from": 5.5, "to": 6.0, "kind": "graphic", "require": ["icons_whole", "contacts_present"], "contacts": ["(00) 00000-0000"],
                "crops": [{"name": "icons", "bbox": [0.1, 0.8, 0.8, 0.1], "t": 5.7}]}
-        contract = {"title": "test", "manifest": "pm.json", "cues": "cues_clean.json", "spans": [speech, cta]}
+        with open(j("film.tsx"), "w", encoding="utf-8") as f:
+            f.write("export const A = () => null;\n")
+        contract = {"title": "test", "brand": "outro", "cta": "call us", "source": ["film.tsx"], "assets_none": True, "manifest": "pm.json", "cues": "cues_clean.json", "spans": [speech, cta]}
         with open(j("c.json"), "w", encoding="utf-8") as f:
             json.dump(contract, f)
         with open(j("cues_clean.json"), "w", encoding="utf-8") as f:
@@ -74,19 +76,19 @@ def main():
         with open(j("c_bad.json"), "w", encoding="utf-8") as f:
             json.dump({"spans": [{"name": "x", "from": 5, "to": 2, "forbid": ["wipee"], "require": ["loudness"]}], "global": ["voice_original"]}, f)
         expect("contrato: an invalid contract is refused with every reason", [PY, os.path.join(S, "contrato.py"), j("c_bad.json"), "--lint"], 2, r"from/to[\s\S]*not a family[\s\S]*whole film[\s\S]*belongs to a span")
-        expect("contrato: --init prints a contract that lints", [PY, os.path.join(S, "contrato.py"), "--init"], 0, r'"spans"')
+        expect("contrato: --init prints a contract", [PY, os.path.join(S, "contrato.py"), "--init"], 0, r'"spans"')
         expect("contrato: --list-rules names the gate behind each rule", [PY, os.path.join(S, "contrato.py"), "--list-rules"], 0, r"music_constant .*S1-S3")
         init = subprocess.run([PY, os.path.join(S, "contrato.py"), "--init"], capture_output=True, text=True).stdout
         with open(j("c_init.json"), "w", encoding="utf-8") as f:
             f.write(init)
-        expect("contrato: the template lints as it is", [PY, os.path.join(S, "contrato.py"), j("c_init.json"), "--lint"], 0, r"contract ok")
+        expect("contrato: the template not filled in is refused, field by field", [PY, os.path.join(S, "contrato.py"), j("c_init.json"), "--lint", "--final"], 1,
+               r"brand\s+FAIL[\s\S]*cta\s+FAIL[\s\S]*source\s+FAIL[\s\S]*assets\s+FAIL[\s\S]*preview_approved\s+FAIL[\s\S]*RESULT FAIL")
 
         expect("contrato: a clean film holds the picture rules; the voice rule is not measured, never passed", C("c.json", "v_clean.mp4", "--manifest", j("pm.json")), 0,
                r"forbid\s+wipe\s+PASS[\s\S]*source_whole\s+PASS[\s\S]*voice_original\s+NOT MEASURED[\s\S]*picture_untouched\s+PASS[\s\S]*cta\s+review\s+icons_whole\s+REVIEW[\s\S]*^RESULT PASS", r"^ERROR")
         expect("contrato: --strict fails what could not be measured", C("c.json", "v_clean.mp4", "--manifest", j("pm.json"), "--strict"), 1, r"^RESULT FAIL")
-        expect("contrato: a declared wipe and an impact inside the speech each fail their own family", C("c_wipe.json", "v_clean.mp4", "--manifest", j("pm.json")), 1,
-               r"forbid\s+wipe\s+FAIL.*wipe-in[\s\S]*forbid\s+impact\s+FAIL.*impact-hero", r"forbid\s+strip\s+FAIL")
-        expect("contrato: a layer in no family is listed for review", C("c_wipe.json", "v_clean.mp4", "--manifest", j("pm.json")), 1, r"classify 'mystery'\s+REVIEW")
+        expect("contrato: a declared wipe and an impact inside the speech each fail their own family, a layer in no family is listed for review", C("c_wipe.json", "v_clean.mp4", "--manifest", j("pm.json")), 1,
+               r"classify 'mystery'\s+REVIEW[\s\S]*forbid\s+wipe\s+FAIL.*wipe-in[\s\S]*forbid\s+impact\s+FAIL.*impact-hero", r"forbid\s+strip\s+FAIL")
         expect("contrato: a light band measured in the picture fails the rule it belongs to", C("c.json", "v_band.mp4", "--manifest", j("pm.json")), 1, r"(picture_untouched|no_loose_graphics|entrance_clean)\s+FAIL")
         expect("contrato: footage that repeats fails no_repeat", C("c.json", "v_repeat.mp4", "--manifest", j("pm_rep.json")), 1, r"no_repeat\s+FAIL")
         with open(j("c_nom.json"), "w", encoding="utf-8") as f:

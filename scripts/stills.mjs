@@ -40,7 +40,11 @@ try {
   console.error("error: run this from the Remotion project folder (needs @remotion/bundler and @remotion/renderer): " + e.message);
   process.exit(2);
 }
-const readJson = (p) => JSON.parse(fs.readFileSync(p, "utf8"));
+const readJson = (p) => {
+  const b = fs.readFileSync(p);          // UTF-8 or UTF-16, with or without a BOM (PowerShell 5 writes UTF-16), as contrato.py reads it
+  const enc = b[0] === 0xfe || b[0] === 0 ? "utf-16be" : b[0] === 0xff || b[1] === 0 ? "utf-16le" : "utf-8";
+  return JSON.parse(new TextDecoder(enc).decode(b));
+};
 const inputProps = opt("--props") ? readJson(opt("--props")) : {};
 
 fs.mkdirSync(out, { recursive: true });

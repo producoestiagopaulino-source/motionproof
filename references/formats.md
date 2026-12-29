@@ -20,6 +20,7 @@ Margins are fractions of the frame that text and the focal action must stay out 
 | vertical | 0.13 | 0.25 | 0.12 | 0.15 | union of the above: one master for every vertical platform |
 | feed45 / square | 0.06-0.08 | | 0.06 | 0.06 | crop and rounded corners |
 | wide | 0.05 | 0.05 | 0.05 | 0.05 | title-safe |
+On 1080x1920, `reels` is x 130-950, y 220-1500: that is the gate. More comfortable for a title, call to action or contact is x 180-900, y 270-1150 (advice, not a gate); captions over Tiago's speech stay above y 1300. The lower third carries picture or a living ground down to y 1540, not text.
 Platforms change their interface: these are working values, not guarantees. Update the JSON, never the scripts. Backgrounds and images may run to the edge; text and the thing the viewer must see may not.
 
 ## Type sizes

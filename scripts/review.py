@@ -5,13 +5,14 @@ Usage:
   python review.py film.mp4 [--out DIR] [--zones auto|reels|tiktok|shorts|story|vertical|feed45|square|wide|none]
                    [--target reels|tiktok|shorts|youtube|web|podcast|broadcast] [--expect S] [--expect-audio]
                    [--exit-required] [--fade-required] [--strict-zones] [--end-hold-max 1.4] [--freeze-max 2.0]
-                   [--frames 12] [--events FILE] [--profile FILE.json] [--json]
+                   [--frames 12] [--events FILE] [--profile FILE.json] [--contrato FILE.json] [--json]
 
 Gates (FAIL = exit 1):
   R1 render      decodes; >= 75 % of frames carry picture; >= 20 % of frames change; duration within max(1 frame, 0.05 s) of --expect;
                  an audio stream exists when --expect-audio
   R2 dead air    no flat-field run longer than 3 frames inside the film (a black open up to 1.0 s is allowed);
-                 no frozen picture longer than --freeze-max seconds before the end
+                 no frozen picture longer than --freeze-max seconds before the end; with --contrato, its
+                 "end_card": {"start": s, "end": s} may stand still (this freeze check only; blank frames and R3 still count)
   R3 ending      picture-unchanged end hold <= --end-hold-max; with --exit-required the last second must move
                  (>= 0.25 s of changing frames) and the end hold must be <= 0.6 s
   R4 flashes     no more than 3 general flashes in any 1 s window in any of 9 screen cells (WCAG 2.3.1 style; approximate)
@@ -43,6 +44,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "..", "data")
 MOVE_SHARE = 0.001   # a frame 'changes' when at least 0.1 % of analysis pixels move by >= 4 levels (small text on a big ground counts)
 FLAT_STD, FLAT_RNG = 1.5, 8
+SILENT_DB, TAIL_MAX = -50, 0.3   # R6: below this envelope the end counts as silent, for at most this long (mixvoice.py reads both)
 BLIP = 40               # R8: gray levels a 1-3 frame run must sit outside both neighbours
 
 
@@ -57,7 +59,7 @@ def load(name):
 
 
 def run(args, binary=False):
-    return subprocess.run(args, capture_output=True, text=not binary)
+    return subprocess.run(args, capture_output=True, text=not binary, stdin=subprocess.DEVNULL)
 
 
 def probe(path):
@@ -70,7 +72,7 @@ def probe(path):
 def frames_gray(path, w, h, vf_extra=""):
     """Yield raw gray frames of size w x h."""
     vf = (vf_extra + "," if vf_extra else "") + "scale=%d:%d:flags=area,format=gray" % (w, h)
-    p = subprocess.Popen(["ffmpeg", "-v", "error", "-i", path, "-an", "-vf", vf, "-f", "rawvideo", "-"], stdout=subprocess.PIPE)
+    p = subprocess.Popen(["ffmpeg", "-v", "error", "-i", path, "-an", "-vf", vf, "-f", "rawvideo", "-"], stdout=subprocess.PIPE, stdin=subprocess.DEVNULL)
     n = w * h
     try:
         while True:
@@ -130,6 +132,21 @@ def analyse(path, W, H):
                 C.append(cov / math.sqrt(var * pv))
         prev, pm, pv = fr, mean, var
     return D, P, C, STD, RNG, MEAN, CELL
+
+
+def end_card(path):
+    """The contract's end_card as (start, end) in film seconds, or None."""
+    try:
+        with open(path, "rb") as f:
+            c = json.loads(f.read()).get("end_card")      # bytes: json finds UTF-8 or UTF-16 (PowerShell 5 writes UTF-16)
+        if c is None:
+            return None
+        s, e = float(c["start"]), float(c["end"])
+        if not 0 <= s < e:
+            raise ValueError("start must be under end")
+        return s, e
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as x:
+        die("cannot read end_card {start, end} from %s: %r" % (path, x))
 
 
 def detect_cuts(D, C):
@@ -270,6 +287,7 @@ def main():
     ap.add_argument("--frames", type=int, default=12)
     ap.add_argument("--events")
     ap.add_argument("--profile")
+    ap.add_argument("--contrato", help="contract file: its end_card may stand still (R2)")
     ap.add_argument("--json", action="store_true")
     if known.profile:
         try:
@@ -287,6 +305,7 @@ def main():
             die(t + " not found on PATH")
     if not os.path.isfile(a.film):
         die("film not found: " + a.film)
+    card = end_card(a.contrato) if a.contrato else None
     zones, targets = load("zones.json"), load("targets.json")
     info = probe(a.film)
     vs = next((s for s in info["streams"] if s.get("codec_type") == "video"), None)
@@ -372,9 +391,13 @@ def main():
         elif not f and s0 is not None:
             still_runs.append((s0 - 1, i - 1)); s0 = None
     for s, e in still_runs:
-        if e < n - 1 and (e - s + 1) / fps > a.freeze_max:
-            bad.append("frozen %.2f-%.2f s (%.2f s > %.1f)" % (s / fps, (e + 1) / fps, (e - s + 1) / fps, a.freeze_max))
-    gate("R2", "dead air", "FAIL" if bad else "WARN" if warn2 else "PASS", "; ".join(bad + warn2) if (bad or warn2) else "no flat run > 3 f, no freeze > %.1f s" % a.freeze_max)
+        if e >= n - 1:
+            continue                       # touches the end: judged by R3
+        t0, t1 = s / fps, (e + 1) / fps
+        for u, v in ((t0, min(t1, card[0])), (max(t0, card[1]), t1)) if card else ((t0, t1),):   # what stands outside the declared card
+            if v - u > a.freeze_max:
+                bad.append("frozen %.2f-%.2f s (%.2f s > %.1f)" % (u, v, v - u, a.freeze_max))
+    gate("R2", "dead air", "FAIL" if bad else "WARN" if warn2 else "PASS", "; ".join(bad + warn2) if (bad or warn2) else "no flat run > 3 f, no freeze > %.1f s" % a.freeze_max + (" outside the end card %.2f-%.2f s" % card if card else ""))
 
     # R3
     hold_f = 0
@@ -455,7 +478,7 @@ def main():
     if au:
         L = loudness(a.film)
         env, hop = audio_env(a.film)
-        audible = [i for i, v in enumerate(env) if v >= -50]
+        audible = [i for i, v in enumerate(env) if v >= SILENT_DB]
         tail = (len(env) - 1 - audible[-1]) * hop if audible else dur
         lead = audible[0] * hop if audible else dur
         drops = []
@@ -482,7 +505,7 @@ def main():
                 st = "FAIL"; why.append("loudness off target")
             if L["tp"] is not None and L["tp"] > T["tp"] + 0.2:
                 st = "FAIL"; why.append("true peak too high")
-        if tail > 0.3:
+        if tail > TAIL_MAX + 1e-9:
             st = "FAIL"; why.append("silent tail %.2f s" % tail)
         if a.fade_required and (fade_db is None or fade_db < 6):
             st = "FAIL"; why.append("no fade-out at the end (drop %s dB < 6)" % (None if fade_db is None else round(fade_db, 1)))

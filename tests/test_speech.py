@@ -84,10 +84,13 @@ def audio_fixtures(tmp):
     with open(j("words.json"), "w", encoding="utf-8") as f:
         json.dump({"words": [{"w": "palavra%d" % i, "s": s, "e": e} for i, (s, e) in enumerate(words)]}, f)
     with open(j("cues_ok.json"), "w", encoding="utf-8") as f:
-        json.dump({"sfx": [{"t": 3.3, "kind": "tick", "gainDb": -30}, {"t": 0.2, "kind": "riser", "dur": 0.7}]}, f)
+        json.dump({"sfx": [{"t": 3.3, "kind": "tick", "gainDb": -30, "dur": 0.2}, {"t": 5.98, "kind": "pop", "gainDb": -32, "dur": 0.2}, {"t": 0.2, "kind": "riser", "dur": 0.7}]}, f)
     with open(j("cues_bad.json"), "w", encoding="utf-8") as f:
         json.dump({"sfx": [{"t": 7.5, "kind": "impact-hero", "gainDb": -3}, {"t": 4.2, "kind": "pop", "gainDb": -10}]}, f)
-    for n, c in (("ok", "cues_ok.json"), ("bad", "cues_bad.json")):
+    for n, cue in (("soft", {"t": 4.2, "kind": "tick", "gainDb": -40, "dur": 0.2}), ("tail", {"t": 3.3, "kind": "pop", "gainDb": -32})):
+        with open(j("cues_%s.json" % n), "w", encoding="utf-8") as f:
+            json.dump({"sfx": [cue]}, f)
+    for n, c in ((n, "cues_%s.json" % n) for n in ("ok", "bad", "soft", "tail")):
         with open(j("m_%s.json" % n), "w", encoding="utf-8") as f:
             json.dump({"voice": "voice.wav", "voice_start": 0.0, "words": "words.json", "cues": c}, f)
 
@@ -134,6 +137,8 @@ def main():
         expect("speech: an effect under the words fails S6", SP("mix_impact.wav", "m_ok.json"), 1, r"^S6 .*FAIL")
         expect("speech: a sound that stops dead before a word fails S7", SP("mix_cut.wav", "m_ok.json"), 1, r"^S7 .*FAIL")
         expect("speech: a strong cue on a word fails S5", SP("mix_good.wav", "m_bad.json"), 1, r"^S5 .*FAIL.*impact-hero")
+        expect("speech: a soft cue on a word fails S5 at any level", SP("mix_good.wav", "m_soft.json"), 1, r"^S5 .*FAIL.*tick at 4\.20")
+        expect("speech: a tail that reaches the next word fails S5", SP("mix_good.wav", "m_tail.json"), 1, r"^S5 .*FAIL.*pop at 3\.30-3\.80s \(no dur")
         expect("speech: wrong voice offset is found with auto", SP("mix_good.wav", "m_ok.json", "--voice-start", "auto"), 0, r"voice stem at 0\.0\d\d s")
         from speech import compare_transcripts
         d, lost = compare_transcripts(["a", "gente", "vai", "fazer", "um", "sorteio"], ["a", "gente", "vai", "fazer", "sorteio"])

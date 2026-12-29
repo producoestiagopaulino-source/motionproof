@@ -7,6 +7,7 @@ Usage:
   python contrato.py contrato.json --lint [film]     check the contract itself (names, times) AND the preflight: code_lint.py on
                                                      'source' (patterns the spans forbid) and asset_probe.py on 'assets'; run it
                                                      before every render (seconds), exit 1 on a forbidden pattern in the code
+  python contrato.py contrato.json --lint --final    the same, before the final render: also needs 'preview_approved'
   python contrato.py contrato.json film.mp4 [--manifest speech.json] [--out DIR] [--profile P] [--transcribe] [--no-pack] [--strict]
 
 Why: a film corrected one remark at a time comes back with the rest of the same family of defects (a "no transition in the
@@ -20,9 +21,16 @@ what MAY NOT exist, in the client's words; this script audits all of it at once:
      (icons whole, logo whole, contacts, nothing cut) in OUT/pack and OUT/REVISAO.md.
 Contract (JSON; paths relative to the file):
   {"title","film","manifest","cues","profile","master_input","source": [code paths],"assets": [reused files],"recipes",
+   "brand": id of data/brands.json,"cta": exact text,"assets_none": bool,"end_card": {"start","end"},"preview_approved": str,
    "global": [film rules],
    "spans": [{"name","from","to","kind": "speech"|"graphic","forbid": [families],"require": [rules],"allow": [families],
               "contacts": [...],"crops": [{"name","bbox":[x,y,w,h],"t"}],"strict_kinds": false}]}
+What --lint refuses (exit 1): brand missing or unknown; cta empty; source empty; assets empty without "assets_none": true; an
+asset that is not on disk; an asset with no line in 'recipes', unless written {"path": "...", "new_use": "<reason>"} (a sound file
+needs no recipe, only sound in it); the site or the phone of another brand in 'cta' or 'contacts' (the site in the code too), or
+the brand's own in no 'contacts'; the title or a contact left as --init wrote it. With --final, preview_approved empty
+(the date and the client's words on the preview, or the approved film whose direction is reused). end_card is optional: the
+seconds of the still closing card (review.py --contrato excuses it from R2); a cta too long to read in it is a WARN.
 A span of kind "speech" is measured with its [from,to] as the speech window. A rule that cannot be measured (no voice stem, no
 clip) is NOT MEASURED, never PASS; a forbidden family needs no measurement to be violated by a declared cue.
 Exit: 0 every measured rule holds (items for the eyes are listed), 1 a rule is violated (or, with --strict, WARN / NOT MEASURED),
@@ -37,19 +45,27 @@ import re
 import subprocess
 import sys
 
+from code_lint import load_brands, wrong_sites
+
 HERE = os.path.dirname(os.path.abspath(__file__))
+AUDIO = (".mp3", ".wav", ".m4a", ".ogg", ".flac", ".aac", ".opus")
 DATA = os.path.join(HERE, "..", "data")
 PROFILES = os.path.join(HERE, "..", "profiles")
 
 TEMPLATE = {
     "title": "short name of the film and the platform",
+    "brand": "",
+    "cta": "",
     "film": "out/film.mp4",
     "manifest": "speech.json",
     "cues": "cues.json",
     "master_input": "out/film-before-master.mp4",
     "source": [],
     "assets": [],
+    "assets_none": False,
     "recipes": "",
+    "end_card": None,
+    "preview_approved": "",
     "global": ["av_parity", "loudness", "ending", "no_dead_air", "no_blips", "first_frame_full", "master_gain_uniform"],
     "spans": [
         {"name": "speech", "from": 6.0, "to": 60.0, "kind": "speech",
@@ -69,10 +85,19 @@ def die(msg, code=2):
     sys.exit(code)
 
 
+def duration(path):
+    """Seconds of a media file, or None (no file, not media)."""
+    p = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path], capture_output=True, text=True)
+    try:
+        return float(p.stdout.strip())
+    except ValueError:
+        return None
+
+
 def load_json(path, what):
     try:
-        with open(path, encoding="utf-8") as f:
-            return json.load(f)
+        with open(path, "rb") as f:
+            return json.loads(f.read())                   # bytes: json finds UTF-8 or UTF-16, with or without a BOM (PowerShell 5 writes UTF-16)
     except (OSError, ValueError) as e:
         die("cannot read %s %s: %s" % (what, path, e))
 
@@ -140,6 +165,16 @@ def lint(c, cat, dur=None):
         for cr in s.get("crops", []):
             if not (isinstance(cr, dict) and cr.get("name") and isinstance(cr.get("bbox"), list) and len(cr["bbox"]) == 4 and isinstance(cr.get("t"), (int, float))):
                 errs.append("%s: each crop needs name, bbox [x,y,w,h] and t" % tag)
+    ec = c.get("end_card")
+    if ec is not None:
+        a, b = (ec.get("start"), ec.get("end")) if isinstance(ec, dict) else (None, None)
+        if not all(isinstance(v, (int, float)) for v in (a, b)) or not 0 <= a < b:
+            errs.append('end_card: write {"start": s, "end": s} in seconds with 0 <= start < end, or remove it')
+        elif dur and b > dur + 0.05:
+            errs.append("end_card: ends at %.1f s but the film lasts %.1f s" % (b, dur))
+        elif not dur:                                     # nothing rendered yet: the closing card says where the film ends, plus its exit
+            errs += ["span %s: ends at %.1f s, far past the end_card (%.1f s): fix one of them" % (s.get("name"), s["to"], b)
+                     for s in spans if isinstance(s, dict) and isinstance(s.get("to"), (int, float)) and s["to"] > b + 2]
     for r in c.get("global", []):
         rr = cat["rules"].get(r)
         if rr is None:
@@ -153,14 +188,67 @@ def rel(base, p):
     return p if (not isinstance(p, str) or os.path.isabs(p)) else os.path.join(base, p)
 
 
+def brand_of(c):
+    b = c.get("brand")
+    return b if isinstance(b, str) and b in load_brands()["brands"] else None
+
+
+def gaps(c, final):
+    """What the contract must say before any render: [(field, status, what to write)]."""
+    out, table, brand = [], load_brands(), brand_of(c)
+    add = lambda f, msg, st="FAIL": out.append({"span": "field", "kind": "field", "rule": f, "status": st, "evidence": msg})
+    text = lambda k: c[k].strip() if isinstance(c.get(k), str) else ""
+    contacts = [str(x) for s in c["spans"] for x in s.get("contacts") or []]
+    if text("title") == TEMPLATE["title"]:
+        add("title", "still the template text: write the name of the film")
+    for x in contacts:
+        if any(x in s.get("contacts", []) for s in TEMPLATE["spans"]):
+            add("contacts", "still the template text '%s': write the real contact" % x)
+    digits = lambda x: re.sub(r"\D", "", x)
+    if not brand:
+        add("brand", "write one of: %s (outro = work for a client)" % ", ".join(table["brands"]))
+    else:
+        phone = table["brands"][brand].get("phone")
+        for where, txt in [("cta", text("cta"))] + [("contacts", x) for x in contacts]:
+            for h in wrong_sites(txt, brand, table):
+                add(where, "%s is not the site of %s: write %s" % (h, brand, table["brands"][brand]["site"]))
+            for other, o in table["brands"].items() if phone else []:
+                if o.get("phone") and o["phone"] != phone and digits(o["phone"])[2:] in digits(txt):   # without the area code: it may be left out
+                    add(where, "%s is the phone of %s: write %s" % (o["phone"], other, phone))
+        if phone and not any(digits(phone) in digits(x) for x in contacts):
+            add("contacts", "no span lists the phone %s: add it to 'contacts' of the call to action" % phone)
+        site = table["brands"][brand]["site"]
+        if site and not any(re.search(r"(?<![\w@.-])(www\.)?%s(?![\w-])" % re.escape(site), x, re.I) for x in contacts):
+            add("contacts", "no span lists the site %s: add it to 'contacts' of the call to action" % site)
+    if not text("cta"):
+        add("cta", "write the exact text of the call to action")
+    if not c.get("source"):
+        add("source", "list the code files or folders of the film, or the code is not read")
+    if not c.get("assets") and c.get("assets_none") is not True:
+        add("assets", 'list the reused files (logo, clips, images), or write "assets_none": true if the film has none')
+    if final and not text("preview_approved"):
+        add("preview_approved", "write the date and the client's words approving the preview, or the approved film whose direction is reused")
+    if not c.get("end_card") and contacts:
+        add("end_card", "missing: a span lists contacts, write the seconds of the closing card, or its times are not checked", "WARN")
+    if c.get("end_card") and text("cta"):
+        need, has = len(re.sub(r"\s", "", text("cta"))) / 15 + 1.5, c["end_card"]["end"] - c["end_card"]["start"]
+        if need > has:
+            add("cta", "needs %.1f s to be read (characters / 15 + 1.5) and end_card lasts %.1f s: shorten the text" % (need, has), "WARN")
+    return out
+
+
+def show(rows):
+    return ["%-6s %-12s %-6s %s" % (r["span"], r["rule"][:40], r["status"], r["evidence"][:900]) for r in rows]
+
+
 def preflight(c, cbase, out=None):
     """Before any render: the code against the forbidden families of every span, and every reused asset looked at whole.
-    Returns (rows, printed lines). A missing path is an error row, not a silent skip."""
-    rows, lines = [], []
+    Returns the rows. A missing path is an error row, not a silent skip."""
+    rows = []
     forbid = sorted({f for s in c.get("spans", []) for f in s.get("forbid", [])})
     src = [rel(cbase, p) for p in c.get("source", []) if isinstance(p, str)]
     if src:
-        res = sub("code_lint.py", src + ["--forbid", ",".join(forbid), "--json"])
+        res = sub("code_lint.py", src + ["--forbid", ",".join(forbid), "--json"] + (["--brand", brand_of(c)] if brand_of(c) else []))
         if res[0] is None:
             rows.append({"span": "code", "kind": "code", "rule": "code_lint", "status": "FAIL", "evidence": "code_lint.py: " + res[2]})
         else:
@@ -173,7 +261,17 @@ def preflight(c, cbase, out=None):
                 rows.append({"span": "code", "kind": "code", "rule": "code_lint", "status": "PASS", "evidence": "%d files, no forbidden or risky pattern" % res[0]["files"]})
     recipes = rel(cbase, c["recipes"]) if isinstance(c.get("recipes"), str) and os.path.isfile(rel(cbase, c["recipes"])) else None
     for p in c.get("assets", []):
+        p, new_use = (p.get("path"), str(p.get("new_use") or "").strip()) if isinstance(p, dict) else (p, "")
+        if not isinstance(p, str) or not os.path.isfile(rel(cbase, p)):
+            rows.append({"span": "asset", "kind": "asset", "rule": os.path.basename(str(p)), "status": "FAIL", "evidence": "no such file: %s (put the real file there before the code, or fix the path)" % p})
+            continue
         ap_ = rel(cbase, p)
+        if p.lower().endswith(AUDIO):
+            pr = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_name", "-of", "csv=p=0", ap_], capture_output=True, text=True)
+            heard, d = pr.stdout.strip(), duration(ap_)
+            rows.append({"span": "asset", "kind": "sound", "rule": os.path.basename(ap_), "status": "PASS" if heard else "FAIL",
+                         "evidence": "sound %s, %s" % (heard.split()[0], "%.1f s" % d if d else "length unknown") if heard else "no sound in the file: " + pr.stderr.strip()[-200:]})
+            continue
         args = [ap_, "--json"] + (["--recipes", recipes] if recipes else []) + (["--out", os.path.join(out, "assets", re.sub(r"[^A-Za-z0-9_.-]+", "_", os.path.basename(ap_)))] if out else [])
         res = sub("asset_probe.py", args)
         if res[0] is None:
@@ -181,13 +279,12 @@ def preflight(c, cbase, out=None):
             continue
         r = res[0]
         rec = r.get("recipes")
-        ev = ("RECIPE: " + " / ".join(x.strip()[:200] for x in rec)) if rec else ("NO approved recipe registered" if recipes else "no recipes file in the contract")
+        ev = ("RECIPE: " + " / ".join(x.strip()[:200] for x in rec)) if rec else (("NEW USE: " + new_use) if new_use else 'NO approved recipe (%s): register its use, or write {"path": "%s", "new_use": "<reason>"}' % (
+            "no line names it in " + c["recipes"] if recipes else "'recipes' is empty or not a file", p))
         ev += "; %dx%d %s s, settles at frame %d, alpha %s, audio %s; sheet %s" % (r["size"][0], r["size"][1], r["duration"], r["settle_frame"], r["alpha"], r["audio"], r["sheet"])
         ev += ("; " + " | ".join(r["findings"])) if r["findings"] else ""
-        rows.append({"span": "asset", "kind": "asset", "rule": os.path.basename(ap_), "status": "REVIEW", "evidence": ev})
-    for r in rows:
-        lines.append("%-6s %-12s %-6s %s" % (r["span"], r["rule"][:12], r["status"], r["evidence"][:900]))
-    return rows, lines
+        rows.append({"span": "asset", "kind": "asset", "rule": os.path.basename(ap_), "status": "REVIEW" if rec or new_use else "FAIL", "evidence": ev})
+    return rows
 
 
 def span_manifest(path, span, cues, outdir):
@@ -252,6 +349,7 @@ def main():
     ap.add_argument("--init", action="store_true")
     ap.add_argument("--list-rules", action="store_true")
     ap.add_argument("--lint", action="store_true")
+    ap.add_argument("--final", action="store_true", help="with --lint: the client must have approved the preview")
     ap.add_argument("--manifest")
     ap.add_argument("--cues")
     ap.add_argument("--profile")
@@ -260,6 +358,8 @@ def main():
     ap.add_argument("--no-pack", action="store_true")
     ap.add_argument("--strict", action="store_true")
     a = ap.parse_args()
+    if a.final and not a.lint:
+        die("--final goes with --lint")
     cat = catalog()
     if a.init:
         print(json.dumps(TEMPLATE, indent=2, ensure_ascii=False))
@@ -278,11 +378,9 @@ def main():
     film = a.film or (rel(cbase, c["film"]) if c.get("film") else None)
     dur = None
     if film and os.path.isfile(film):
-        p = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", film], capture_output=True, text=True)
-        try:
-            dur = float(p.stdout.strip())
-        except ValueError:
-            dur = None
+        dur = duration(film)
+    elif c.get("master_input") and os.path.isfile(rel(cbase, c["master_input"])):
+        dur = duration(rel(cbase, c["master_input"]))
     errs = lint(c, cat, dur)
     if errs:
         for e in errs:
@@ -290,13 +388,8 @@ def main():
         sys.exit(2)
     if a.lint:
         print("contract ok: %d spans, %d film rules%s" % (len(c["spans"]), len(c.get("global", [])), "" if dur is None else ", film %.1f s" % dur))
-        prow, plines = preflight(c, cbase, a.out or os.path.join(cbase, "preflight"))
-        for ln in plines:
-            print(ln)
-        if not c.get("source"):
-            print("note: no 'source' (code folders) in the contract, so the code was not read for forbidden patterns")
-        if not c.get("assets"):
-            print("note: no 'assets' (reused files: logo animation, clips) in the contract, so none was probed; with 'recipes' the approved use of each is printed")
+        prow = gaps(c, a.final) + preflight(c, cbase, a.out or os.path.join(cbase, "preflight"))
+        print("\n".join(show(prow)))
         bad = [r for r in prow if r["status"] == "FAIL"]
         print("RESULT " + ("FAIL" if bad else "PASS") + " (preflight)")
         sys.exit(1 if bad else 0)
@@ -408,7 +501,12 @@ def main():
     gg = {}
     need = {g for r in grules for g in cat["rules"][r].get("gates", [])}
     if any(g.startswith("R") for g in need):
-        res = sub("review.py", [film, "--profile", prof, "--out", os.path.join(out, "review"), "--json"] + (["--first-frame-required"] if "first_frame_full" in grules else []))
+        card = os.path.join(out, "end_card.json")         # review.py reads UTF-8 only: hand it the card, not the contract
+        if c.get("end_card"):
+            with open(card, "w", encoding="utf-8") as f:
+                json.dump({"end_card": c["end_card"]}, f)
+        res = sub("review.py", [film, "--profile", prof, "--out", os.path.join(out, "review"), "--json"] + (["--first-frame-required"] if "first_frame_full" in grules else [])
+                  + (["--contrato", card] if c.get("end_card") else []))
         if res[0] is None:
             errors.append("review.py: " + res[2])
         else:
@@ -426,7 +524,7 @@ def main():
             ev = "needs master_input (the film before mastering) in the contract or the manifest"
         add("film", "require", r, st, ev)
 
-    prow, _ = preflight(c, cbase, out)
+    prow = preflight(c, cbase, out)
     rows += prow
     for r in prow:
         if r["kind"] == "asset":

@@ -29,7 +29,7 @@ Opt-outs: `data-texture`, `data-diegetic`, `data-ui`, `data-allow-unsafe`, `data
 | gate | fails when |
 |---|---|
 | R1 render | under 75 % of frames carry picture, under 20 % of frames change, duration off `--expect` by more than one frame (min 0.05 s), no audio with `--expect-audio` |
-| R2 dead air | a flat-field run longer than 3 frames inside the film (a black open up to 1 s is allowed), a frozen picture longer than `--freeze-max` (2.0 s) before the end |
+| R2 dead air | a flat-field run longer than 3 frames inside the film (a black open up to 1 s is allowed), a frozen picture longer than `--freeze-max` (2.0 s) before the end; the contract's `end_card` (`--contrato`) may stand still |
 | R3 ending | end hold longer than `--end-hold-max` (1.4 s); with `--exit-required`, end hold over 0.6 s or under 0.25 s of motion in the last second |
 | R4 flashes | more than 6 opposing luminance transitions (more than 3 flashes) in any 1 s, in any of 9 screen cells; transitions are swings of 0.1 relative luminance with the darker side under 0.8 |
 | R5 safe zones | persistent edges (in two consecutive samples 0.5 s apart) cover 1.2 % or more of a margin band; WARN by default, FAIL with `--strict-zones` |
@@ -38,6 +38,8 @@ Opt-outs: `data-texture`, `data-diegetic`, `data-ui`, `data-allow-unsafe`, `data
 | R9 first frame | frame 0 is one flat colour: WARN, FAIL with `--first-frame-required` (set by a contract with `first_frame_full`) |
 | R6 sound | integrated loudness off target by more than 1.5 LU, true peak above target, silent tail over 0.3 s, and with `--fade-required` no 6 dB drop in the last 0.25 s |
 A frame "changes" when at least 0.1 % of the analysis pixels move by 4 levels or more, so small text moving on a large ground still counts.
+
+`RESULT PASS` means no gate said FAIL. R5 and R9 only warn without `--strict-zones` and `--first-frame-required`, and a film without sound passes without `--expect-audio`. It says nothing about the contract (`contrato.py`), the voice (`speech.py`), the clip (`picture.py`), a wrong site or phone, text over text, text behind an object, an empty lower third or reading time in Remotion.
 
 Blind spots: R4 is an approximation of the WCAG general-flash rule, not a certified photosensitivity test, and it ignores the red-flash rule. R5 cannot tell text from a sharp static texture: that is why it warns, and why the sheet shows the margins in red. Motion mean is printed as a reading, never as a gate.
 

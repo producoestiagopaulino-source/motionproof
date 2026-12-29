@@ -37,7 +37,7 @@ subtracted, so the residue is music and effects only. Then, over the pauses and 
 | S2 bed level | the bed varies more than 3 dB between pauses, or sits less than 20 dB under the voice (RMS of the voiced windows); WARN, never PASS, when the bed varies over the limit but the pauses add up to under 2 s (too few windows to judge it) |
 | S3 steps | a jump over 6 dB between 100 ms windows inside a pause (music entering from nowhere) |
 | S4 clicks | a 20 ms window in a pause over the bed + 4 dB (a 60 ms kick a 50 ms follower flattens) |
-| S5 cues | a strong effect (impact, riser, whoosh...) starts on a word; a soft one over -24 dB on a word; WARN when a tail runs into the next words or ends within 80 ms of one |
+| S5 cues | any declared effect, strong or soft, at any level, overlaps a word by more than 0.05 s (the error of the word times); WARN when a strong one ends within 80 ms of a word. Give each cue its `dur`: without it 0.5 s is assumed (more for impacts, risers, whooshes) |
 | S6 under the voice | residue under the words stays over the bed + 9 dB for 0.2 s (an effect covering the voice) |
 | S7 dry cut | a 15 dB fall in 40 ms from an effect level within 0.25 s before a word (a sound that stops from nowhere) |
 | S8 speech | with `--transcribe` (or `--hyp words.json`): more than 12 % divergence from the words, or more than 6 lost |
@@ -50,11 +50,11 @@ against the voice, so run it on the mix before mastering when mastering rides th
 
 ### Mixing a voice film so S1-S6 pass (learned on a real build)
 - Level the bed before it meets the voice: band-pass about 220-1800 Hz, a fast leveler (0.18 s, +-12 dB), a soft limiter, a second short leveler. A raw music track has kick and hat transients that read as clicks (S4) and steps (S3) in every pause.
-- Sound effects in speech: only on a word, at or under -24 dB against the voice peak (about -32 dB is safe), 0.2 s long. An effect in a pause is a click or a step; a long tail runs into the next word (S5 WARN).
+- Sound effects: never on a word. Place them before or after the speech, or in a pause at about -32 dB against the voice peak, 0.2 s long; a louder one there is a click or a step (S4, S3) and a tail that reaches the next word fails S5.
 - Never let the bed swell inside a pause (S1). Swell only in the opening and in the closing graphic, outside the speech span.
-- Fade the bed out linearly over about 1.3 s and keep an audible tail (R6: audible means envelope over -50 dB, silent tail at most 0.3 s): a bed mixed 26 dB under the voice can fade below that and read as a silent ending.
+- Keep an audible tail in the closing fade (R6: envelope over -50 dB, silent tail at most 0.3 s). The lower the bed, the shorter the fade: `mixvoice.py` measures the bed and computes it (about 0.4 s at 22 LU, 0.3 s at 24) and warns when the bed is too low for any fade (26 LU and more).
 - Master with a fixed gain and a limiter (`master.py --no-fade`), then check G1 (uniform gain). The speech gates are read before mastering.
-- `scripts/mixvoice.py` applies all of the above in one pass (voice untouched, leveled bed 22 LU under, effects 0.2 s at -32 dB to the voice peak, linear fade with an audible tail, exact duration, optional mux of the film before mastering). Start from it; change a number only with the gate that asks for it.
+- `scripts/mixvoice.py` applies all of the above in one pass (voice untouched, leveled bed 22 LU under, effects 0.2 s at -32 dB to the voice peak at the times you give, linear fade with an audible tail, exact duration, optional mux of the film before mastering). Start from it; change a number only with the gate that asks for it.
 
 ## picture.py: the motion against the clip behind it (P0-P5)
 Every film frame in the speech span is matched to the clip (scale and shift searched per frame, regularised so flat or

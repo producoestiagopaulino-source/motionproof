@@ -3,7 +3,7 @@
 list the patterns a contract forbids or that broke a reviewed film. Seconds instead of a render.
 
 Usage:
-  python code_lint.py PATH [PATH ...] [--forbid wipe,transition,...] [--json]
+  python code_lint.py PATH [PATH ...] [--forbid wipe,transition,...] [--brand ID] [--json]
 
 Why: a contract that forbids "wipe, transition, sparkle" is audited on the declared cues and on the pixels of the render;
 a scaleX on a yellow strip, a rotateX page flip or a <Sparkle/> left in the code is neither a cue nor always measurable, and
@@ -21,6 +21,9 @@ it was only found by a person looking at the finished film. Each check below com
     video_raw    <Video>/<OffthreadVideo>/<video> without trimBefore/startFrom (frame 0 of most renders is black or
                  still animating: copy the approved recipe; write trimBefore={0} to say the whole clip is meant)
     random       Math.random in a film (not seek-pure: a render, a still and a segment differ)
+  brand checks (with --brand, ids in data/brands.json; contrato.py passes the contract's 'brand'):
+    brand_site   the site of another brand (FAIL); hosts are compared whole, so sistemas.x.com.br is not x.com.br
+    brand_color  a colour the brand refuses (FAIL) or warns about (WARN), as #hex, 0xhex or rgb()
 A line that ends with the comment `lint-ok: <reason>` is skipped (say why the pattern is the idea).
 Exit 0 no FAIL, 1 at least one FAIL, 2 bad usage.
 """
@@ -32,6 +35,8 @@ import os
 import re
 import sys
 
+BRANDS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "brands.json")
+HOST = re.compile(r"(?<![\w@.-])(?:[a-z0-9-]+\.)+[a-z]{2,}", re.I)
 EXT = (".tsx", ".jsx", ".ts", ".js", ".mjs", ".html", ".htm", ".css", ".vue", ".svelte")
 SKIP_DIRS = {"node_modules", ".git", "dist", "build", "out", ".next"}
 
@@ -63,11 +68,33 @@ def files_of(paths):
             raise FileNotFoundError(p)
 
 
-def lint_text(path, text, forbid):
+def load_brands():
+    with open(BRANDS, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def wrong_sites(text, brand, table):
+    """Hosts in the text that belong to another brand of the table. A brand without a site of ours (client work) has none."""
+    own = table["brands"][brand]["site"]
+    if not own:
+        return []
+    sites = [b["site"] for b in table["brands"].values() if b["site"]]
+    hosts = [re.sub(r"^www\.", "", h.lower()) for h in HOST.findall(text)]
+    return [h for h in hosts if h != own and any(h == s or h.endswith("." + s) for s in sites)]
+
+
+def color_rx(hexa):
+    r, g, b = (int(hexa[i:i + 2], 16) for i in (1, 3, 5))
+    return re.compile(r"(#|\b0x)%s|rgba?\(\s*%d[\s,]+%d[\s,]+%d\b" % (hexa[1:], r, g, b), re.I)
+
+
+def lint_text(path, text, forbid, brand=None, table=None):
     out = []
     lines = text.splitlines()
     caps = bool(ACCENT_CAPS_STRICT.search(text))
     add = lambda i, check, sev, msg: out.append({"file": path, "line": i + 1, "check": check, "status": sev, "detail": msg, "code": lines[i].strip()[:160]})
+    b = table["brands"][brand] if brand else {}
+    colors = [(h, color_rx(h), sev) for key, sev in (("color_fail", "FAIL"), ("color_warn", "WARN")) for h in b.get(key, [])]
     big = [i for i, ln in enumerate(lines) if any(float(m.group(1)) >= 120 for m in FONT.finditer(ln))]
     for i, ln in enumerate(lines):
         if "lint-ok" in ln:
@@ -75,6 +102,11 @@ def lint_text(path, text, forbid):
         for fam, rx in FAMILY:
             if rx.search(ln):
                 add(i, fam, "FAIL" if fam in forbid else "WARN", "%s pattern%s" % (fam, " (forbidden by the contract)" if fam in forbid else ""))
+        for h in wrong_sites(ln, brand, table) if brand else []:
+            add(i, "brand_site", "FAIL", "%s is not the site of %s: write %s" % (h, brand, b["site"]))
+        for h, rx, sev in colors:
+            if rx.search(ln):
+                add(i, "brand_color", sev, "%s in a film of %s: %s" % (h, brand, table["color_hint"][h]))
         for m in LH.finditer(ln):
             v, unit = float(m.group(1)), m.group(2)
             if unit or v <= 0 or v >= 1.12 or v > 3:
@@ -96,6 +128,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("paths", nargs="+")
     ap.add_argument("--forbid", default="", help="comma list of families the contract forbids (their findings FAIL)")
+    table = load_brands()
+    ap.add_argument("--brand", choices=sorted(table["brands"]), help="check the site and the colours of this brand")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
     forbid = {f.strip() for f in a.forbid.split(",") if f.strip()}
@@ -104,7 +138,7 @@ def main():
         for p in files_of(a.paths):
             n += 1
             with open(p, encoding="utf-8", errors="replace") as f:
-                found += lint_text(p, f.read(), forbid)
+                found += lint_text(p, f.read(), forbid, a.brand, table)
     except FileNotFoundError as e:
         print("error: not found: %s" % e, file=sys.stderr)
         sys.exit(2)

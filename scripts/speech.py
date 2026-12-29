@@ -15,7 +15,7 @@ Gates (FAIL = exit 1; each one says what it measured):
   S2 bed level   bed constant (p95 - p5 of the residue in the pauses <= 3 dB) and >= 20 dB under the voice
   S3 steps       no jump above 6 dB between 100 ms windows inside a pause (music "entering from nowhere")
   S4 clicks      no 20 ms window in a pause above the bed + 4 dB (a 60 ms kick that a 50 ms follower flattens)
-  S5 cues        strong effects (impact, riser, whoosh...) never start on a word; soft ones stay quiet; no tail cut dry before a word
+  S5 cues        no declared effect, strong or soft, touches a word at any level; no tail cut dry before a word
   S6 under voice residue under the words not above the bed + 9 dB for 0.2 s (an effect covering the voice)
   S7 dry cut     no fall of 15 dB in 40 ms from an effect level, close before a word (a sound that stops from nowhere)
   S9 sync        each strong effect is audible where its cue says and (with cues "visual") has a picture event within 0.1 s; WARN only
@@ -295,26 +295,21 @@ def main():
     if sfx:
         strong = re.compile(cfg["strong_sfx"], re.I)
         d0 = cfg["sfx_default_dur_s"]
+        tol = cfg["sfx_word_tol_s"]                         # only for the error of the word times, not a permission
+        said = [(x, y) for x, y in ([(x, y) for _, x, y in words] if words else voiced_t) if y > speech[0] and x < speech[1]]
         bad, warn = [], []
         for c in sfx:
             kind = str(c.get("kind", ""))
             t = float(c["t"])
-            if not (speech[0] - 0.05 <= t <= speech[1] + 0.05):
-                continue
             dur_ = float(c.get("dur") or next((d for k, d in d0.items() if k != "default" and k in kind.lower()), d0["default"]))
-            on_voice = any(x <= t <= y - cfg["sfx_onset_tol_s"] for x, y in voiced_t)
-            if strong.search(kind):
-                if on_voice:
-                    bad.append("%s at %.2fs lands on the voice" % (kind, t))
-                else:
-                    nxt = [x for x, _ in voiced_t if x > t]
-                    if nxt and t + dur_ > nxt[0] + 0.05:
-                        warn.append("%s at %.2fs (%.1fs) runs into the next words at %.2fs" % (kind, t, dur_, nxt[0]))
-                    if nxt and 0 <= nxt[0] - (t + dur_) < cfg["sfx_tail_gap_s"]:
-                        warn.append("%s at %.2fs ends %.0f ms before a word (a tail cut short sounds dry)" % (kind, t, 1000 * (nxt[0] - t - dur_)))
-            elif on_voice and c.get("gainDb") is not None and float(c["gainDb"]) > cfg["soft_sfx_max_db"]:
-                bad.append("%s at %.2fs on the voice at %.0f dB (limit %.0f)" % (kind, t, float(c["gainDb"]), cfg["soft_sfx_max_db"]))
-        G("S5", "effects vs the voice", "FAIL" if bad else "WARN" if warn else "PASS", "; ".join((bad + warn)[:6]) if (bad or warn) else "%d cues inside the speech, none strong on a word" % sum(1 for c in sfx if speech[0] <= c["t"] <= speech[1]), failed=len(bad), warned=len(warn))
+            hit = next(((x, y) for x, y in said if min(y, t + dur_) - max(x, t) > tol), None)
+            if hit:
+                bad.append("%s at %.2f-%.2fs%s is on the word at %.2f-%.2fs" % (kind, t, t + dur_, "" if c.get("dur") else " (no dur in the cue, assumed)", hit[0], hit[1]))
+            elif strong.search(kind):
+                gap = min((x - (t + dur_) for x, _ in said if x > t), default=9)
+                if gap < cfg["sfx_tail_gap_s"]:
+                    warn.append("%s at %.2fs ends %.0f ms before a word (a tail cut short sounds dry)" % (kind, t, 1000 * max(gap, 0)))
+        G("S5", "effects vs the voice", "FAIL" if bad else "WARN" if warn else "PASS", "; ".join((bad + warn)[:6]) if (bad or warn) else "%d effect cues, none on a word" % len(sfx), failed=len(bad), warned=len(warn))
         measured.append("S5 over %d effect cues" % len(sfx))
     else:
         skipped.append("S5: no effect cues (give a cues file with \"sfx\")")

@@ -91,6 +91,22 @@ def main():
             print("%s  %s" % ("PASS" if ok else "FAIL", name))
         expect("code_lint: nothing forbidden -> only the layout FAIL", L(), 1, r"^WARN wipe", r"^FAIL wipe")
 
+        # brand: site and colours
+        for nm, code in (("site_ok", "a = 'https://sistemas.projectxsistem.com.br/'; mail = 'x@projectxsistem.com.br'"), ("site_bad", "a = 'WWW.ProjectXSistem.com.br'"),
+                         ("color_ok", "c = '#ff8a00'"), ("color_bad", "c = '#FBBF24'"), ("color_rgb", "c = 'rgba(251, 191, 36, .5)'"), ("yellow", "c = '#FFD100'")):
+            with open(j(nm + ".ts"), "w", encoding="utf-8") as f:
+                f.write(code + "\n")
+        B = lambda f, brand: [PY, os.path.join(S, "code_lint.py"), j(f + ".ts"), "--brand", brand]
+        expect("brand: the site of Sistemas is not mistaken for the one it contains, nor is an e-mail", B("site_ok", "projectx-sistemas"), 0, r"0 findings")
+        expect("brand: the site of Sistemas FAILS in a film of Direcao", B("site_ok", "projectx-direcao"), 1, r"^FAIL brand_site .*write projectxsistem\.com\.br")
+        expect("brand: the site of Direcao FAILS in a film of Sistemas, any case, with www", B("site_bad", "projectx-sistemas"), 1, r"^FAIL brand_site")
+        expect("brand: client work may sign with the site of Project X", B("site_bad", "outro"), 0, r"0 findings")
+        expect("brand: #ff8a00 passes in Project X", B("color_ok", "projectx-sistemas"), 0, r"0 findings")
+        expect("brand: #FBBF24 FAILS in Project X", B("color_bad", "projectx-sistemas"), 1, r"^FAIL brand_color .*#ff8a00")
+        expect("brand: the same yellow as rgba FAILS too", B("color_rgb", "projectx-direcao"), 1, r"^FAIL brand_color")
+        expect("brand: #fbbf24 is not checked in client work", B("color_bad", "outro"), 0, r"0 findings")
+        expect("brand: #FFD100 only warns in Brilho", B("yellow", "brilho"), 0, r"^WARN brand_color .*#FDC912")
+
         # R8 / R9
         mover = "color=c=0x808080:s=270x480:d=3:r=30[bg];color=c=0xff8a00:s=60x60:d=3:r=30[b];[bg][b]overlay=x='40+50*t':y=200"
         ff("-filter_complex", mover + "[v]", "-map", "[v]", *enc, j("clean.mp4"))
@@ -105,7 +121,9 @@ def main():
 
         # contrato --lint runs the preflight
         c = json.loads(run([PY, os.path.join(S, "contrato.py"), "--init"])[1])
-        c.update({"film": "clean.mp4", "source": ["src"], "assets": ["logo.mp4"], "recipes": "recipes.md", "manifest": None, "cues": None, "master_input": None})
+        c.update({"title": "logo film", "film": "clean.mp4", "source": ["src"], "assets": ["logo.mp4"], "recipes": "recipes.md", "manifest": None, "cues": None, "master_input": None})
+        c.update({"brand": "projectx-sistemas", "cta": "Fale com a gente", "end_card": {"start": 0.2, "end": 2.9}})
+        c["spans"][1]["contacts"] = ["(11) 96579-4905", "sistemas.projectxsistem.com.br"]
         c["spans"][0].update({"from": 0.0, "to": 2.0})
         c["spans"][1].update({"from": 2.0, "to": 3.0, "crops": []})
         with open(j("contrato.json"), "w", encoding="utf-8") as f:
@@ -115,6 +133,69 @@ def main():
         with open(j("src/Film.tsx"), "w", encoding="utf-8") as f:
             f.write('const A = () => <div style={{opacity: o}} />;\n')
         expect("contrato --lint: clean code passes", [PY, os.path.join(S, "contrato.py"), j("contrato.json"), "--lint"], 0, r"RESULT PASS \(preflight\)")
+
+        # contrato --lint: what the contract must say (every case changes one thing in the contract that just passed)
+        base = dict(c, assets=[], assets_none=True)
+        spans = lambda *contacts: [c["spans"][0], dict(c["spans"][1], contacts=list(contacts))]
+
+        def field(name, change, code, must, *flags):
+            with open(j("field.json"), "w", encoding="utf-8") as f:
+                json.dump(dict(base, **change), f)
+            expect("contrato --lint: " + name, [PY, os.path.join(S, "contrato.py"), j("field.json"), "--lint", *flags], code, must)
+        ok = r"RESULT PASS"
+        field("assets_none says there is no reused file", {}, 0, ok)
+        field("no assets and no assets_none FAILS", {"assets_none": False}, 1, r"assets\s+FAIL.*assets_none")
+        field("no brand FAILS and lists the ids", {"brand": None}, 1, r"brand\s+FAIL.*projectx-direcao.*brilho, outro")
+        field("an unknown brand FAILS", {"brand": "projectx"}, 1, r"brand\s+FAIL")
+        field("an empty cta FAILS", {"cta": " "}, 1, r"cta\s+FAIL")
+        field("an empty source FAILS", {"source": []}, 1, r"source\s+FAIL")
+        field("a source that does not exist FAILS", {"source": ["nowhere"]}, 1, r"code_lint\s+FAIL.*not found")
+        field("an asset that is not on disk FAILS", {"assets": ["ghost.mp4"]}, 1, r"ghost\.mp4\s+FAIL.*no such file")
+        shutil.copy(j("logo.mp4"), j("clip2.mp4"))
+        field("an asset with no recipe FAILS and shows how to declare a new use", {"assets": ["clip2.mp4"]}, 1, r"clip2\.mp4\s+FAIL.*new_use")
+        field("a declared new use passes for review", {"assets": [{"path": "clip2.mp4", "new_use": "first film with it"}]}, 0, r"clip2\.mp4\s+REVIEW.*first film with it[\s\S]*" + ok)
+        field("the site of another brand in contacts FAILS", {"spans": spans("projectxsistem.com.br")}, 1, r"contacts\s+FAIL.*projectxsistem\.com\.br is not the site of projectx-sistemas")
+        field("the same contact is right for Direcao", {"brand": "projectx-direcao", "spans": spans("(11) 96579-4905", "projectxsistem.com.br")}, 0, ok)
+        field("contacts without the site of the brand FAIL", {"spans": spans("(11) 96579-4905")}, 1, r"contacts\s+FAIL.*add it")
+        field("client work needs no site of ours, and may sign with it", {"brand": "outro", "spans": spans("cliente.com.br", "projectxsistem.com.br")}, 0, ok)
+        field("the site of another brand in the code FAILS", {"source": ["site_bad.ts"]}, 1, r"brand_site\s+FAIL")
+        field("--final without the approved preview FAILS", {}, 1, r"preview_approved\s+FAIL", "--final")
+        field("--final with it passes", {"preview_approved": "29/12: pode seguir"}, 0, ok, "--final")
+        field("an end_card out of order is refused", {"end_card": {"start": 2, "end": 1}}, 2, r"end_card: write")
+        field("an end_card past the end of the film is refused", {"end_card": {"start": 2, "end": 9}}, 2, r"end_card: ends at 9\.0 s")
+        field("no end_card with contacts warns, does not fail", {"end_card": None}, 0, r"end_card.*missing: a span lists contacts")
+        field("a cta longer than the end card can be read in warns", {"cta": "Comente a palavra direcao e receba o checklist"}, 0, r"cta\s+WARN.*characters / 15")
+
+        ff("-f", "lavfi", "-i", "sine=f=220:d=1", "-c:a", "libmp3lame", j("mx_1001.mp3"))
+        with open(j("fake.mp3"), "w") as f:
+            f.write("not a sound")
+        field("a music track in assets passes, with no recipe asked", {"assets": ["mx_1001.mp3"]}, 0, r"mx_1001\.mp3\s+PASS.*sound[\s\S]*" + ok)
+        field("a sound file with no sound in it FAILS", {"assets": ["fake.mp3"]}, 1, r"fake\.mp3\s+FAIL.*no sound")
+        site = "sistemas.projectxsistem.com.br"
+        field("contacts without the phone of the brand FAIL", {"spans": spans(site)}, 1, r"contacts\s+FAIL.*96579-4905")
+        field("the phone of another brand in contacts FAILS", {"spans": spans(site, "(11) 96579-4905", "(11) 94024-4769")}, 1, r"contacts\s+FAIL.*phone of brilho")
+        field("the phone of another brand in the cta FAILS", {"cta": "Chame 5511940244769"}, 1, r"cta\s+FAIL.*phone of brilho")
+        field("the phone passes with 55 and no punctuation", {"spans": spans(site, "wa.me/5511965794905")}, 0, ok)
+        field("the phone of Brilho passes in Brilho", {"brand": "brilho", "spans": spans("(11) 94024-4769", "brilhodosmeusolhos.com.br")}, 0, ok)
+        field("client work may carry any phone", {"brand": "outro", "spans": spans("(21) 3333-4444", "(11) 96579-4905")}, 0, ok)
+        field("the template text left in contacts FAILS, client work too", {"brand": "outro", "spans": spans("phone as it must be written")}, 1, r"contacts\s+FAIL.*template")
+        field("the template title FAILS", {"title": "short name of the film and the platform"}, 1, r"title\s+FAIL.*template")
+        late = [c["spans"][0], dict(c["spans"][1], to=99.0)]
+        field("a span past the end of the film is refused", {"spans": late}, 2, r"ends at 99\.0 s but the film lasts")
+        field("before the render, a span past the pre-master film is refused", {"film": "later.mp4", "master_input": "clean.mp4", "spans": late}, 2, r"ends at 99\.0 s but the film lasts")
+        field("before any render, a span far past the end_card is refused", {"film": "later.mp4", "spans": late}, 2, r"ends at 99\.0 s.*end_card")
+        field("a span with the exit after the end_card passes", {"film": "later.mp4"}, 0, ok)
+        for enc_ in ("utf-16", "utf-8-sig"):                  # what > and Out-File write in PowerShell 5
+            with open(j("bom.json"), "w", encoding=enc_) as f:
+                json.dump(base, f)
+            expect("contrato --lint: reads a contract saved as " + enc_, [PY, os.path.join(S, "contrato.py"), j("bom.json"), "--lint"], 0, ok)
+
+        # the audit hands end_card to review.py: a declared closing card may stand still
+        ff("-filter_complex", mover.replace("d=3", "d=6").replace("50*t", "50*(min(t,1)+max(t-5,0))") + "[v]", "-map", "[v]", *enc, j("card.mp4"))
+        for nm, card, code, must in (("undeclared still card FAILS no_dead_air", None, 1, r"no_dead_air\s+FAIL"), ("declared one passes", {"start": 1, "end": 5}, 0, r"no_dead_air\s+PASS")):
+            with open(j("card.json"), "w", encoding="utf-16") as f:
+                json.dump({"end_card": card, "global": ["no_dead_air"], "spans": [{"name": "all", "from": 0, "to": 6, "kind": "graphic"}]}, f)
+            expect("contrato: " + nm, [PY, os.path.join(S, "contrato.py"), j("card.json"), j("card.mp4"), "--no-pack"], code, must)
 
         # pipeline: cache, stop, times
         with open(j("in.txt"), "w") as f:
